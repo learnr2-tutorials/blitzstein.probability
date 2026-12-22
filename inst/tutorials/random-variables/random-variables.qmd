@@ -1,0 +1,1194 @@
+---
+title: "Random Variables and Their Distributions"
+subtitle: "PMFs, CDFs, Binomial and Hypergeometric stories, discrete independence, and functions of random variables."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 3
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 3: Random Variables and Their Distributions from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how probability mass functions and cumulative distribution functions summarize discrete random variables, how Bernoulli indicators connect Binomial sampling with replacement to Hypergeometric sampling without replacement, and how discrete transformations, independence checks, and Binomial convolutions govern functions and sums of random variables.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `random-variables`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Random Variables and Their Distributions"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named random-variables. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Random Variables and Their Distributions\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+A random variable $X$ is a deterministic function $X: S \to \mathbb{R}$ that assigns a real number $X(s)$ to every outcome $s$ in the sample space $S$. All randomness comes from drawing $s \in S$ according to the probability measure $P$, which induces numerical event probabilities $P(X = x) = P(\{s \in S : X(s) = x\})$.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Attaching **tidyverse** loads **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[purrr](https://purrr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for tabulating discrete supports, testing joint tables, and plotting distributions with **scales** percentage labels. Base R's **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** package pairs every named distribution with four prefixes—`d*` for the PMF, `p*` for the CDF, `q*` for quantiles, and `r*` for simulated draws.
+
+## PMFs, CDFs, and the binomial-hypergeometric story bridge
+
+Every discrete random variable is specified by its *probability mass function* (PMF) $p_X(x) = P(X = x)$ or its *cumulative distribution function* (CDF) $F_X(x) = P(X \le x)$. Building distributions from indicator stories connects Binomial trials (sampling *with* replacement) directly to Hypergeometric batch sampling (*without* replacement) and shows how the two converge as the population grows.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that enumerates all `16` outcomes of four independent Bernoulli trials `(t1, t2, t3, t4)` in `{0, 1}^4` with success probability `p = 0.30`, defines total successes `x = t1 + t2 + t3 + t4` and each sequence's probability `seq_prob` ($0.30^x \cdot 0.70^{4 - x}$), and summarizes `sequences`, `pmf_from_space` (the sum of `seq_prob` for each `x`), `exact_dbinom` (`dbinom(x, size = 4, prob = 0.30)`), and `cdf` (`cumsum(pmf_from_space)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that enumerates all 16 outcomes of four independent Bernoulli trials (t1, t2, t3, t4) in {0, 1}^4 with success probability p = 0.30, defines total successes x = t1 + t2 + t3 + t4 and each sequence's probability seq_prob (0.30^x * 0.70^(4 - x)), and summarizes sequences, pmf_from_space (the sum of seq_prob for each x), exact_dbinom (dbinom(x, size = 4, prob = 0.30)), and cdf (cumsum(pmf_from_space)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-1-answer
+#| echo: true
+expand_grid(t1 = 0:1, t2 = 0:1, t3 = 0:1, t4 = 0:1) |>
+  mutate(
+    x = t1 + t2 + t3 + t4,
+    seq_prob = 0.30^x * 0.70^(4 - x)
+  ) |>
+  summarize(
+    sequences = n(),
+    pmf_from_space = sum(seq_prob),
+    .by = x
+  ) |>
+  arrange(x) |>
+  mutate(
+    exact_dbinom = dbinom(x, size = 4, prob = 0.30),
+    cdf = cumsum(pmf_from_space)
+  )
+```
+
+###
+
+Each trial $t_i \sim \text{Bern}(0.30)$ is the indicator of success on trial $i$, and every specific sequence with $x$ ones has probability $0.30^x \cdot 0.70^{4 - x}$. Summing across the $\binom{4}{x}$ sequences (`1, 4, 6, 4, 1`) yields the $\text{Bin}(4, 0.30)$ PMF (`0.240, 0.412, 0.265, 0.0756, 0.0081`), whose cumulative totals climb to `1`.
+
+### Exercise 2
+
+Explore the full PMF, failure-count symmetry, and complement tail of $X \sim \text{Bin}(12, 0.35)$. Replace the code in that chunk with a tibble over `k` from `0` through `12` containing `pmf` (`dbinom(k, size = 12, prob = 0.35)`), `failures_pmf` (`dbinom(12 - k, size = 12, prob = 0.65)`), `cdf` (`pbinom(k, size = 12, prob = 0.35)`), and `upper_tail` (`pbinom(k, size = 12, prob = 0.35, lower.tail = FALSE)`), printing all `13` rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-2
+#| echo: false
+learnr2::question(
+  "Explore the full PMF, failure-count symmetry, and complement tail of X ~ Bin(12, 0.35). Replace the code in that chunk with a tibble over k from 0 through 12 containing pmf (dbinom(k, size = 12, prob = 0.35)), failures_pmf (dbinom(12 - k, size = 12, prob = 0.65)), cdf (pbinom(k, size = 12, prob = 0.35)), and upper_tail (pbinom(k, size = 12, prob = 0.35, lower.tail = FALSE)), printing all 13 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-2-answer
+#| echo: true
+tibble(k = 0:12) |>
+  mutate(
+    pmf = dbinom(k, size = 12, prob = 0.35),
+    failures_pmf = dbinom(12 - k, size = 12, prob = 0.65),
+    cdf = pbinom(k, size = 12, prob = 0.35),
+    upper_tail = pbinom(k, size = 12, prob = 0.35, lower.tail = FALSE)
+  ) |>
+  print(n = 13)
+```
+
+###
+
+Counting `k` successes with rate `0.35` is the exact same event as counting `12 - k` failures with rate `0.65`, so `pmf` and `failures_pmf` match identically at every row and peak at `k = 4` (`0.237`, matching $\lfloor (12 + 1) \times 0.35 \rfloor = 4$). Passing `lower.tail = FALSE` computes $P(X > k)$ directly without catastrophic cancellation in extreme upper tails like `k = 11` (`0.00000338`).
+
+### Exercise 3
+
+Every valid CDF is nondecreasing, right-continuous, and bounded between `0` as $x \to -\infty$ and `1` as $x \to \infty$. Replace the code in that chunk to evaluate `cdf` (`pbinom(x, size = 4, prob = 0.30)`), `left_limit` (`pbinom(x - 1e-4, size = 4, prob = 0.30)`), and `jump` (`cdf - left_limit`) at `x` values `-0.5, 0, 0.5, 0.99, 1, 1.99, 2, 3, 4, 4.5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-3
+#| echo: false
+learnr2::question(
+  "Every valid CDF is nondecreasing, right-continuous, and bounded between 0 as x -> -Inf and 1 as x -> Inf. Replace the code in that chunk to evaluate cdf (pbinom(x, size = 4, prob = 0.30)), left_limit (pbinom(x - 1e-4, size = 4, prob = 0.30)), and jump (cdf - left_limit) at x values -0.5, 0, 0.5, 0.99, 1, 1.99, 2, 3, 4, 4.5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-3-answer
+#| echo: true
+tibble(x = c(-0.5, 0, 0.5, 0.99, 1, 1.99, 2, 3, 4, 4.5)) |>
+  mutate(
+    cdf = pbinom(x, size = 4, prob = 0.30),
+    left_limit = pbinom(x - 1e-4, size = 4, prob = 0.30),
+    jump = cdf - left_limit
+  ) |>
+  print(n = 10)
+```
+
+###
+
+Between integers, a discrete CDF stays completely flat (`0.240` at `0`, `0.5`, and `0.99`) with `jump = 0`. Right at each integer support point, $F(x) - F(x^-)$ jumps upward by the exact PMF probability (`0.240` at `0`, `0.412` at `1`, `0.265` at `2`, `0.0756` at `3`, and `0.00810` at `4`).
+
+### Exercise 4
+
+Because discrete support points carry positive jump mass, strict `<` and inclusive `<=` interval boundaries give substantially different probabilities. For $X \sim \text{Bin}(20, 0.30)$, replace the code in that chunk with a three-row tibble for `"5 <= X <= 10"`, `"5 < X <= 10"`, and `"5 < X < 10"` comparing direct PMF sums (`sum_pmf`) against CDF differences (`cdf_diff`: `F(10) - F(4)`, `F(10) - F(5)`, and `F(9) - F(5)`) and `exact_match` (`near(sum_pmf, cdf_diff)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-4
+#| echo: false
+learnr2::question(
+  "Because discrete support points carry positive jump mass, strict < and inclusive <= interval boundaries give substantially different probabilities. For X ~ Bin(20, 0.30), replace the code in that chunk with a three-row tibble for \"5 <= X <= 10\", \"5 < X <= 10\", and \"5 < X < 10\" comparing direct PMF sums (sum_pmf) against CDF differences (cdf_diff: F(10) - F(4), F(10) - F(5), and F(9) - F(5)) and exact_match (near(sum_pmf, cdf_diff)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-4-answer
+#| echo: true
+tibble(
+  event = c("5 <= X <= 10", "5 < X <= 10", "5 < X < 10"),
+  sum_pmf = c(
+    sum(dbinom(5:10, size = 20, prob = 0.30)),
+    sum(dbinom(6:10, size = 20, prob = 0.30)),
+    sum(dbinom(6:9, size = 20, prob = 0.30))
+  ),
+  cdf_diff = c(
+    pbinom(10, 20, 0.30) - pbinom(4, 20, 0.30),
+    pbinom(10, 20, 0.30) - pbinom(5, 20, 0.30),
+    pbinom(9, 20, 0.30) - pbinom(5, 20, 0.30)
+  ),
+  exact_match = near(sum_pmf, cdf_diff)
+)
+```
+
+###
+
+Writing `F(10) - F(5)` (`0.566`) when you want $P(5 \le X \le 10)$ (`0.745`) silently drops the entire point mass `dbinom(5, 20, 0.30) = 0.179` at the lower endpoint `5`. For any integer-valued random variable, $P(a \le X \le b)$ equals $F(b) - F(a - 1)$ because subtracting $F(a - 1)$ removes only outcomes strictly below $a$.
+
+### Exercise 5
+
+Now switch from independent trials to *sampling without replacement*: an electronics lot of `50` microchips contains `m = 15` defective chips and `n = 35` working chips, and an inspector tests `k = 10` chips without replacement. Replace the code in that chunk with a tibble over `x = 0:10` comparing `combinatorial_pmf` ($\binom{15}{x}\binom{35}{10-x} / \binom{50}{10}$), `r_dhyper` (`dhyper(x, m = 15, n = 35, k = 10)`), and `binom_approx` (`dbinom(x, size = 10, prob = 15 / 50)`), printing all `11` rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-5
+#| echo: false
+learnr2::question(
+  "Now switch from independent trials to sampling without replacement: an electronics lot of 50 microchips contains m = 15 defective chips and n = 35 working chips, and an inspector tests k = 10 chips without replacement. Replace the code in that chunk with a tibble over x = 0:10 comparing combinatorial_pmf, r_dhyper (dhyper(x, m = 15, n = 35, k = 10)), and binom_approx (dbinom(x, size = 10, prob = 15 / 50)), printing all 11 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-5-answer
+#| echo: true
+tibble(x = 0:10) |>
+  mutate(
+    combinatorial_pmf = choose(15, x) * choose(35, 10 - x) / choose(50, 10),
+    r_dhyper = dhyper(x, m = 15, n = 35, k = 10),
+    binom_approx = dbinom(x, size = 10, prob = 15 / 50)
+  ) |>
+  print(n = 11)
+```
+
+###
+
+Watch R's argument names in `dhyper(x, m, n, k)`: `m = 15` and `n = 35` are the counts of tagged and untagged items (not the total population `50`), while `k = 10` is the sample size. Sampling `20%` of the lot without replacement concentrates probability tighter around the center `x = 3` (`0.298` vs `0.267` Binomial) and trims both tails (`0.0179` vs `0.0282` at `x = 0`).
+
+### Exercise 6
+
+Verify the chapter's Hypergeometric tag-draw symmetry using wildlife capture-recapture in a herd of `60` elk. Replace the code in that chunk to compare `tag_12_draw_15` (`dhyper(x, m = 12, n = 48, k = 15)`, tagging `12` elk and recapturing `15`) against `tag_15_draw_12` (`dhyper(x, m = 15, n = 45, k = 12)`, tagging `15` and recapturing `12`) and `abs_diff` across `x = 0:8`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-6
+#| echo: false
+learnr2::question(
+  "Verify the chapter's Hypergeometric tag-draw symmetry using wildlife capture-recapture in a herd of 60 elk. Replace the code in that chunk to compare tag_12_draw_15 (dhyper(x, m = 12, n = 48, k = 15), tagging 12 elk and recapturing 15) against tag_15_draw_12 (dhyper(x, m = 15, n = 45, k = 12), tagging 15 and recapturing 12) and abs_diff across x = 0:8. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-6-answer
+#| echo: true
+tibble(x = 0:8) |>
+  mutate(
+    tag_12_draw_15 = dhyper(x, m = 12, n = 48, k = 15),
+    tag_15_draw_12 = dhyper(x, m = 15, n = 45, k = 12),
+    abs_diff = abs(tag_12_draw_15 - tag_15_draw_12)
+  ) |>
+  print(n = 9)
+```
+
+###
+
+Swapping the tagged count `12` and the recaptured sample size `15` inside a `60`-elk herd produces the exact same PMF (`0.288` at `x = 3`, with `abs_diff` below `1e-16` everywhere). Choosing two independent subsets of sizes `12` and `15` has symmetric overlap `x` regardless of which subset is chosen first and called "tagged."
+
+### Exercise 7
+
+Use the Hypergeometric PMF to estimate an unknown lake population `N` when `30` trout are tagged and released, and a later catch of `25` trout contains `6` tagged fish. Replace the code in that chunk to evaluate `likelihood` (`dhyper(6, m = 30, n = N - 30, k = 25)`) and `step_ratio` (`likelihood / dhyper(6, m = 30, n = N - 31, k = 25)`) across candidate lake sizes `N` in `75, 100, 123, 124, 125, 126, 150, 200`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-7
+#| echo: false
+learnr2::question(
+  "Use the Hypergeometric PMF to estimate an unknown lake population N when 30 trout are tagged and released, and a later catch of 25 trout contains 6 tagged fish. Replace the code in that chunk to evaluate likelihood (dhyper(6, m = 30, n = N - 30, k = 25)) and step_ratio (likelihood / dhyper(6, m = 30, n = N - 31, k = 25)) across candidate lake sizes N in 75, 100, 123, 124, 125, 126, 150, 200. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-7-answer
+#| echo: true
+tibble(N = c(75, 100, 123, 124, 125, 126, 150, 200)) |>
+  mutate(
+    likelihood = dhyper(6, m = 30, n = N - 30, k = 25),
+    step_ratio = likelihood / dhyper(6, m = 30, n = N - 31, k = 25)
+  )
+```
+
+###
+
+Equating the sample tagged fraction `6 / 25` (`24%`) to the lake tagged fraction `30 / N` gives $N = 30 \times 25 / 6 = 125$. Notice `step_ratio` stays strictly above `1` up to `N = 124`, hits exact `1` at `N = 125` (so `N = 124` and `N = 125` tie at the peak likelihood `0.206`), and drops below `1` for `N >= 126`.
+
+### Exercise 8
+
+Test the chapter's story bridge linking conditional Binomials to the Hypergeometric: if $X \sim \text{Bin}(12, p)$ and $Y \sim \text{Bin}(18, p)$ are independent with the *same* $p$, find $P(X = x \mid X + Y = 7)$ for `x = 0:7`. Replace the code in that chunk with a tibble comparing `cond_p20` (`dbinom(x, 12, 0.20) * dbinom(7 - x, 18, 0.20) / dbinom(7, 30, 0.20)`), `cond_p65` (the same formula at `p = 0.65`), and `exact_hgeom` (`dhyper(x, m = 12, n = 18, k = 7)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-8
+#| echo: false
+learnr2::question(
+  "Test the chapter's story bridge linking conditional Binomials to the Hypergeometric: if X ~ Bin(12, p) and Y ~ Bin(18, p) are independent with the same p, find P(X = x | X + Y = 7) for x = 0:7. Replace the code in that chunk with a tibble comparing cond_p20 (dbinom(x, 12, 0.20) * dbinom(7 - x, 18, 0.20) / dbinom(7, 30, 0.20)), cond_p65 (the same formula at p = 0.65), and exact_hgeom (dhyper(x, m = 12, n = 18, k = 7)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-8-answer
+#| echo: true
+tibble(x = 0:7) |>
+  mutate(
+    cond_p20 = dbinom(x, 12, 0.20) * dbinom(7 - x, 18, 0.20) / dbinom(7, 30, 0.20),
+    cond_p65 = dbinom(x, 12, 0.65) * dbinom(7 - x, 18, 0.65) / dbinom(7, 30, 0.65),
+    exact_hgeom = dhyper(x, m = 12, n = 18, k = 7)
+  )
+```
+
+###
+
+Both `p = 0.20` and `p = 0.65` collapse onto the exact same `HGeom(12, 18, 7)` column (`0.331` at `x = 3`, `0.278` at `x = 2`)! Conditioning on `7` total successes across `30` independent `Bern(p)` trials cancels $p^7 (1 - p)^{23}$, making all $\binom{30}{7}$ placements of those `7` successes equally likely.
+
+### Exercise 9
+
+Now reverse that bridge and quantify how fast `HGeom(K, N - K, k = 10)` converges to `Bin(10, 0.30)` as lot size `N` grows across `20, 50, 100, 500, 2000` while holding the defect proportion `K / N = 0.30` fixed. Replace the code in that chunk with a tibble showing `N`, `K`, the finite-population variance multiplier `fpc_factor` (`(N - 10) / (N - 1)`), `hgeom_var` (`10 * 0.30 * 0.70 * fpc_factor`), `max_pmf_diff` (largest absolute PMF gap over `0:10`), and total variation distance `tv_dist` (`0.5 * sum(abs(...))`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-9
+#| echo: false
+learnr2::question(
+  "Now reverse that bridge and quantify how fast HGeom(K, N - K, k = 10) converges to Bin(10, 0.30) as lot size N grows across 20, 50, 100, 500, 2000 while holding the defect proportion K / N = 0.30 fixed. Replace the code in that chunk with a tibble showing N, K, the finite-population variance multiplier fpc_factor ((N - 10) / (N - 1)), hgeom_var (10 * 0.30 * 0.70 * fpc_factor), max_pmf_diff (largest absolute PMF gap over 0:10), and total variation distance tv_dist (0.5 * sum(abs(...))). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-9-answer
+#| echo: true
+tibble(N = c(20, 50, 100, 500, 2000)) |>
+  mutate(
+    K = as.integer(0.30 * N),
+    fpc_factor = (N - 10) / (N - 1),
+    hgeom_var = 10 * 0.30 * 0.70 * fpc_factor,
+    max_pmf_diff = map2_dbl(
+      K,
+      N,
+      ~ max(abs(dhyper(0:10, .x, .y - .x, 10) - dbinom(0:10, 10, 0.30)))
+    ),
+    tv_dist = map2_dbl(
+      K,
+      N,
+      ~ 0.5 * sum(abs(dhyper(0:10, .x, .y - .x, 10) - dbinom(0:10, 10, 0.30)))
+    )
+  )
+```
+
+###
+
+When `k = 10` consumes half of a tiny `N = 20` lot, `fpc_factor` cuts the Binomial variance `2.10` nearly in half to `1.11` (`0.526`) and leaves a `0.105` maximum PMF gap (`tv_dist = 0.159`). Once the sample is `2%` or less of the population (`N = 500` and `2,000`), `fpc_factor` exceeds `0.982` and `max_pmf_diff` shrinks to `0.00271` and `0.000669`.
+
+### Exercise 10
+
+Cross-check that small-lot shrinkage via Monte Carlo simulation. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` batches of `k = 10` draws from `N = 20` (`m = 6` defective, `n = 14` working) without replacement (`rhyper()`) and `20,000` batches with replacement (`rbinom(20000, size = 10, prob = 0.30)`), comparing `exact_var` and `exact_tail_5plus` ($P(X \ge 5)$) against `sim_mean`, `sim_var`, `sim_prob_3`, and `sim_tail_5plus`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-10
+#| echo: false
+learnr2::question(
+  "Cross-check that small-lot shrinkage via Monte Carlo simulation. Replace the code in that chunk so that with random seed 1, it simulates 20,000 batches of k = 10 draws from N = 20 (m = 6 defective, n = 14 working) without replacement (rhyper()) and 20,000 batches with replacement (rbinom(20000, size = 10, prob = 0.30)), comparing exact_var and exact_tail_5plus (P(X >= 5)) against sim_mean, sim_var, sim_prob_3, and sim_tail_5plus. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-10-answer
+#| echo: true
+set.seed(1)
+tibble(
+  scheme = c("Without replacement (N = 20)", "With replacement (Binomial)"),
+  draws = list(
+    rhyper(20000, m = 6, n = 14, k = 10),
+    rbinom(20000, size = 10, prob = 0.30)
+  ),
+  exact_var = c(10 * 0.30 * 0.70 * (20 - 10) / (20 - 1), 10 * 0.30 * 0.70),
+  exact_tail_5plus = c(sum(dhyper(5:10, 6, 14, 10)), sum(dbinom(5:10, 10, 0.30)))
+) |>
+  mutate(
+    sim_mean = map_dbl(draws, mean),
+    sim_var = map_dbl(draws, var),
+    sim_prob_3 = map_dbl(draws, ~ mean(.x == 3)),
+    sim_tail_5plus = map_dbl(draws, ~ mean(.x >= 5))
+  ) |>
+  select(-draws)
+```
+
+###
+
+Both schemes share the exact same mean `3.00`, yet depleting a `20`-chip lot without replacement lifts the modal `3`-defect rate from `0.267` to `0.369` and cuts `5+` defect batches in half (`0.0708` vs `0.147` simulated, matching `0.0704` vs `0.150` exact). In fact, `7` or more defects is strictly impossible (`0`) without replacement because the entire lot holds only `6` defective chips.
+
+### Exercise 11
+
+Make a rough faceted plot showing Hypergeometric convergence to `Bin(10, 0.30)` before polishing it. Replace the code in that chunk to build a grid of `N` in `20, 50, 500` and `x` in `0:10` (with `K = as.integer(0.30 * N)`), compute `hgeom_pmf` and `binom_pmf`, and plot `hgeom_pmf` as columns overlaid with a line and points for `binom_pmf`, faceted by lot size. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-11
+#| echo: false
+learnr2::question(
+  "Make a rough faceted plot showing Hypergeometric convergence to Bin(10, 0.30) before polishing it. Replace the code in that chunk to build a grid of N in 20, 50, 500 and x in 0:10 (with K = as.integer(0.30 * N)), compute hgeom_pmf and binom_pmf, and plot hgeom_pmf as columns overlaid with a line and points for binom_pmf, faceted by lot size. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-11-answer
+#| echo: true
+#| fig-alt: "Three-panel faceted bar and line chart of probability across defective chip counts x from 0 to 10 for lot sizes N = 20, N = 50, and N = 500 overlaid with black points and lines for Binomial(10, 0.30). In N = 20 the blue bars tower above the Binomial curve at x = 3 (0.372 versus 0.267) and vanish above x = 6, in N = 50 the gap narrows to 0.298 versus 0.267, and in N = 500 the bars align tightly with the Binomial curve at every x."
+expand_grid(N = c(20, 50, 500), x = 0:10) |>
+  mutate(
+    K = as.integer(0.30 * N),
+    model = paste0("N = ", N),
+    hgeom_pmf = dhyper(x, m = K, n = N - K, k = 10),
+    binom_pmf = dbinom(x, size = 10, prob = 0.30)
+  ) |>
+  ggplot(aes(x = x, y = hgeom_pmf)) +
+  geom_col(fill = "steelblue", alpha = 0.7) +
+  geom_line(aes(y = binom_pmf)) +
+  geom_point(aes(y = binom_pmf), size = 2) +
+  facet_wrap(~ model)
+```
+
+###
+
+Note that character faceting (`paste0("N = ", N)`) sorts `"N = 50"` *after* `"N = 500"` alphabetically! Ordering `N` as an explicit factor from `20` to `50` to `500` in the polished plot restores the monotonic progression from `50%` sampled down to `2%` sampled.
+
+### Exercise 12
+
+Polish that convergence figure into a finished three-panel graphic. Order the facets explicitly as `"Lot N = 20 (50% Sampled)"`, `"Lot N = 50 (20% Sampled)"`, and `"Lot N = 500 (2% Sampled)"`, format the y-axis as percentages, add a top legend distinguishing the Hypergeometric bars from the `Binomial(10, 0.30)` limit curve, apply a minimal theme, and add a title, a subtitle citing the `x = 3` peak narrowing from `37.2%` (`N = 20`) and `29.8%` (`N = 50`) to `27.0%` (`N = 500`) versus `26.7%` Binomial, readable axis titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-12
+#| echo: false
+learnr2::question(
+  "Polish that convergence figure into a finished three-panel graphic. Order the facets explicitly as \"Lot N = 20 (50% Sampled)\", \"Lot N = 50 (20% Sampled)\", and \"Lot N = 500 (2% Sampled)\", format the y-axis as percentages, add a top legend distinguishing the Hypergeometric bars from the Binomial(10, 0.30) limit curve, apply a minimal theme, and add a title, a subtitle citing the x = 3 peak narrowing from 37.2% (N = 20) and 29.8% (N = 50) to 27.0% (N = 500) versus 26.7% Binomial, readable axis titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-12-answer
+#| echo: true
+#| fig-alt: "Three-panel faceted bar and line chart comparing Hypergeometric without-replacement probabilities in blue bars against the Binomial(10, 0.30) limit curve in red across defective counts 0 through 10 for Lot N = 20 (50% Sampled), Lot N = 50 (20% Sampled), and Lot N = 500 (2% Sampled). As lot size increases from left to right, the central peak at x = 3 drops from 37.2% to 29.8% to 27.0% right onto the 26.7% Binomial peak while the outer tails fill in smoothly."
+expand_grid(N = c(20, 50, 500), x = 0:10) |>
+  mutate(
+    K = as.integer(0.30 * N),
+    lot_label = factor(
+      N,
+      levels = c(20, 50, 500),
+      labels = c(
+        "Lot N = 20 (50% Sampled)",
+        "Lot N = 50 (20% Sampled)",
+        "Lot N = 500 (2% Sampled)"
+      )
+    ),
+    hgeom_pmf = dhyper(x, m = K, n = N - K, k = 10),
+    binom_pmf = dbinom(x, size = 10, prob = 0.30)
+  ) |>
+  ggplot(aes(x = factor(x), y = hgeom_pmf)) +
+  geom_col(aes(fill = "Hypergeometric (Without Replacement)"), width = 0.68, alpha = 0.85) +
+  geom_line(aes(y = binom_pmf, group = 1, color = "Binomial(10, 0.30) Limit"), linewidth = 0.85) +
+  geom_point(aes(y = binom_pmf, color = "Binomial(10, 0.30) Limit"), size = 2.2) +
+  facet_wrap(~ lot_label) +
+  scale_y_continuous(labels = label_percent()) +
+  scale_fill_manual(name = NULL, values = c("Hypergeometric (Without Replacement)" = "#2b6cb0")) +
+  scale_color_manual(name = NULL, values = c("Binomial(10, 0.30) Limit" = "#c53030")) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Hypergeometric Convergence to Binomial(10, 0.30) Across Lot Sizes",
+    subtitle = "Peak probability at x = 3 narrows from 37.2% (N = 20) and 29.8% (N = 50) to 27.0% (N = 500) vs 26.7% Binomial",
+    x = "Defective Chips in 10-Chip Sample (x)",
+    y = "Probability",
+    caption = "Source: Exact Hypergeometric and Binomial PMFs (30% lot defect rate, k = 10 draws)"
+  )
+```
+
+###
+
+Whenever the sampling fraction $k / N$ is small (such as `2%` at `N = 500`), removing `k = 10` items barely shifts the remaining defect proportion from `30%`, so simple random sampling without replacement behaves almost indistinguishably from independent `Bern(0.30)` trials.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare binomial and hypergeometric distributions
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: pmfs-cdfs-and-the-binomial-hypergeometric-story-bridge-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare binomial and hypergeometric distributions In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c41a9e2 (HEAD -> main, origin/main) Compare binomial and hypergeometric distributions
+7d02b18 Initial commit
+```
+
+###
+
+Recognizing when trials are independent versus drawn from a finite pool without replacement lets you pick `dbinom()` or `dhyper()` directly from the problem's story.
+
+## Discrete uniform transformations, independence, and binomial sums
+
+Applying a function $g$ to a discrete random variable $X$ creates a new random variable $Y = g(X)$ whose PMF aggregates mass across every input $x$ that maps onto $y$: $P(Y = y) = \sum_{x : g(x) = y} P(X = x)$. Studying non-invertible transformations, joint-versus-marginal independence tables, and convolutions reveals why *dependence* can hide behind zero linear cross-products and why summing two Binomials requires both independence and a shared success probability $p$.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` where $X$ is Discrete Uniform on the seven symmetric integers `-3:3` (`p_x = 1 / 7` each) and transform $Y = X^2$. Group by `y` (`0, 1, 4, 9`) to report the count of colliding `preimages`, `pmf_y` (`sum(p_x)`), and `cdf_y` (`cumsum(pmf_y)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd where X is Discrete Uniform on the seven symmetric integers -3:3 (p_x = 1 / 7 each) and transform Y = X^2. Group by y (0, 1, 4, 9) to report the count of colliding preimages, pmf_y (sum(p_x)), and cdf_y (cumsum(pmf_y)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-1-answer
+#| echo: true
+tibble(x = -3:3, p_x = 1 / 7) |>
+  mutate(y = x^2) |>
+  summarize(
+    preimages = n(),
+    pmf_y = sum(p_x),
+    .by = y
+  ) |>
+  arrange(y) |>
+  mutate(cdf_y = cumsum(pmf_y))
+```
+
+###
+
+Even though $X$ is uniform on `-3:3` (`1/7 = 0.143` each), $Y = X^2$ is *not* uniform on `{0, 1, 4, 9}`: each nonzero square collects two opposite preimages (`-1` and `1`, `-2` and `2`, `-3` and `3`) for mass `2/7` (`0.286`), while `y = 0` comes only from `x = 0` (`0.143`). Naively assigning `1/4` to the four distinct output values ignores those two-to-one collisions.
+
+### Exercise 2
+
+Test whether $X \sim \text{DUnif}(-3:3)$ and $Y = X^2$ are independent across all `28` cells of their rectangular grid (`x` in `-3:3`, `y` in `0, 1, 4, 9`). Replace the code in that chunk to compute `joint_prob` (`1 / 7` where `y == x^2` and `0` elsewhere) and `marginal_prod` (`p_x * p_y`), then summarize `mean_x` ($\sum x \cdot p_{X,Y}$), `mean_xy` ($\sum x y \cdot p_{X,Y}$), `prob_0_0` vs `prod_0_0` at `(0, 0)`, `prob_3_0` at `(3, 0)`, and `max_abs_gap`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-2
+#| echo: false
+learnr2::question(
+  "Test whether X ~ DUnif(-3:3) and Y = X^2 are independent across all 28 cells of their rectangular grid (x in -3:3, y in 0, 1, 4, 9). Replace the code in that chunk to compute joint_prob (1 / 7 where y == x^2 and 0 elsewhere) and marginal_prod (p_x * p_y), then summarize mean_x, mean_xy, prob_0_0 vs prod_0_0 at (0, 0), prob_3_0 at (3, 0), and max_abs_gap. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-2-answer
+#| echo: true
+expand_grid(
+  tibble(x = -3:3, p_x = 1 / 7),
+  tibble(y = c(0, 1, 4, 9), p_y = c(1 / 7, 2 / 7, 2 / 7, 2 / 7))
+) |>
+  mutate(
+    joint_prob = if_else(y == x^2, 1 / 7, 0),
+    marginal_prod = p_x * p_y
+  ) |>
+  summarize(
+    mean_x = sum(x * joint_prob),
+    mean_xy = sum(x * y * joint_prob),
+    prob_0_0 = joint_prob[x == 0 & y == 0],
+    prod_0_0 = marginal_prod[x == 0 & y == 0],
+    prob_3_0 = joint_prob[x == 3 & y == 0],
+    max_abs_gap = max(abs(joint_prob - marginal_prod))
+  )
+```
+
+###
+
+Odd-power cancellation forces both `mean_x = 0` and `mean_xy = 0` (`(-27 - 8 - 1 + 0 + 1 + 8 + 27) / 7 = 0`), previewing zero covariance in later chapters, yet $X$ and $X^2$ are strongly dependent! Knowing `X = 0` guarantees `Y = 0` (`prob_0_0 = 0.143`, seven times `prod_0_0 = 0.0204`), whereas `prob_3_0 = 0` rules out `(3, 0)` completely.
+
+### Exercise 3
+
+Compare how three other functions reshape $X \sim \text{DUnif}(-3:3)$: `"abs(X)"`, `"sign(X)"`, and `"max(X, 0)"`. Replace the code in that chunk to compute all three transformed columns, pivot them into `(transform, value)`, and summarize `pmf` (`sum(p_x)`) sorted by `transform` and `value`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-3
+#| echo: false
+learnr2::question(
+  "Compare how three other functions reshape X ~ DUnif(-3:3): \"abs(X)\", \"sign(X)\", and \"max(X, 0)\". Replace the code in that chunk to compute all three transformed columns, pivot them into (transform, value), and summarize pmf (sum(p_x)) sorted by transform and value. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-3-answer
+#| echo: true
+tibble(x = -3:3, p_x = 1 / 7) |>
+  transmute(
+    p_x,
+    `abs(X)` = abs(x),
+    `sign(X)` = sign(x),
+    `max(X, 0)` = pmax(x, 0)
+  ) |>
+  pivot_longer(-p_x, names_to = "transform", values_to = "value") |>
+  summarize(pmf = sum(p_x), .by = c(transform, value)) |>
+  arrange(transform, value) |>
+  print(n = 11)
+```
+
+###
+
+Only a one-to-one function $g$ preserves a Discrete Uniform distribution! Folding negatives onto zero under `max(X, 0)` stacks four outcomes (`-3, -2, -1, 0`) into a `4/7` (`0.571`) spike at `0`, while `sign(X)` concentrates `3/7` (`0.429`) at `-1` and `+1` around `1/7` (`0.143`) at `0`.
+
+### Exercise 4
+
+Two discrete random variables $S$ and $D$ are independent if and only if $P(S = s, D = d) = P(S = s) P(D = d)$ at *every* pair $(s, d)$. Roll two fair four-sided dice (`d1` and `d2` in `1:4`), define their sum `S = d1 + d2` (`2:8`) and absolute difference `D = abs(d1 - d2)` (`0:3`), complete all `28` `(S, D)` grid cells, compute `joint_prob` and `marginal_prod` (`p_s * p_d`), and summarize `grid_cells`, `zero_joint_cells`, `matching_cells` (`sum(near(joint_prob, marginal_prod))`), and `max_abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-4
+#| echo: false
+learnr2::question(
+  "Two discrete random variables S and D are independent if and only if P(S = s, D = d) = P(S = s) P(D = d) at every pair (s, d). Roll two fair four-sided dice (d1 and d2 in 1:4), define their sum S = d1 + d2 (2:8) and absolute difference D = abs(d1 - d2) (0:3), complete all 28 (S, D) grid cells, compute joint_prob and marginal_prod (p_s * p_d), and summarize grid_cells, zero_joint_cells, matching_cells (sum(near(joint_prob, marginal_prod))), and max_abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-4-answer
+#| echo: true
+expand_grid(d1 = 1:4, d2 = 1:4) |>
+  mutate(S = d1 + d2, D = abs(d1 - d2)) |>
+  count(S, D, name = "outcomes") |>
+  complete(S = 2:8, D = 0:3, fill = list(outcomes = 0)) |>
+  mutate(joint_prob = outcomes / sum(outcomes)) |>
+  mutate(p_s = sum(joint_prob), .by = S) |>
+  mutate(p_d = sum(joint_prob), .by = D) |>
+  mutate(marginal_prod = p_s * p_d) |>
+  summarize(
+    grid_cells = n(),
+    zero_joint_cells = sum(joint_prob == 0),
+    matching_cells = sum(near(joint_prob, marginal_prod)),
+    max_abs_diff = max(abs(joint_prob - marginal_prod))
+  )
+```
+
+###
+
+Out of `28` grid cells where $P(S = s) > 0$ and $P(D = d) > 0$, `18` cells have `joint_prob = 0` and *not a single cell* matches `p_s * p_d` (`matching_cells = 0`, `max_abs_diff = 0.0938`). Even one impossible cell inside the Cartesian product of the individual supports immediately disproves independence!
+
+### Exercise 5
+
+Inspect the exact conditional mechanism behind those `18` impossible `(S, D)` cells by filtering that `28`-cell `(S, D)` table to `S` in `2, 5` and displaying `S`, `D`, `p_s`, `p_d`, `joint_prob`, `marginal_prod`, and `cond_d_given_s` (`joint_prob / p_s`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-5
+#| echo: false
+learnr2::question(
+  "Inspect the exact conditional mechanism behind those 18 impossible (S, D) cells by filtering that 28-cell (S, D) table to S in 2, 5 and displaying S, D, p_s, p_d, joint_prob, marginal_prod, and cond_d_given_s (joint_prob / p_s). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-5-answer
+#| echo: true
+expand_grid(d1 = 1:4, d2 = 1:4) |>
+  mutate(S = d1 + d2, D = abs(d1 - d2)) |>
+  count(S, D, name = "outcomes") |>
+  complete(S = 2:8, D = 0:3, fill = list(outcomes = 0)) |>
+  mutate(joint_prob = outcomes / sum(outcomes)) |>
+  mutate(p_s = sum(joint_prob), .by = S) |>
+  mutate(p_d = sum(joint_prob), .by = D) |>
+  mutate(
+    marginal_prod = p_s * p_d,
+    cond_d_given_s = joint_prob / p_s
+  ) |>
+  filter(S %in% c(2, 5)) |>
+  select(S, D, p_s, p_d, joint_prob, marginal_prod, cond_d_given_s)
+```
+
+###
+
+Observing `S = 2` forces `(d1, d2) = (1, 1)` and pins `D = 0` with certainty (`cond_d_given_s = 1`), whereas observing an odd sum `S = 5` forces `D` to be odd (`0.50` at `D = 1` and `0.50` at `D = 3`, `0` at `D = 0` and `2`) because `d1 + d2` and `|d1 - d2|` always share the same even-or-odd parity.
+
+### Exercise 6
+
+Verify that *pairwise* independence of three random variables does NOT imply *joint* independence. Enumerate the `4` equally likely pairs `(X, Y)` in `{0, 1}^2` (`prob = 0.25` each), define the parity indicator `W = (X + Y) %% 2` (`1` when `X` and `Y` differ), and build a four-row tibble comparing `joint_prob` against `product_marginals` and `independent_match` for `"(X, Y) at (1, 1)"`, `"(X, W) at (1, 1)"`, `"(Y, W) at (1, 1)"`, and `"(X, Y, W) at (1, 1, 1)"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-6
+#| echo: false
+learnr2::question(
+  "Verify that pairwise independence of three random variables does NOT imply joint independence. Enumerate the 4 equally likely pairs (X, Y) in {0, 1}^2 (prob = 0.25 each), define the parity indicator W = (X + Y) %% 2 (1 when X and Y differ), and build a four-row tibble comparing joint_prob against product_marginals and independent_match for \"(X, Y) at (1, 1)\", \"(X, W) at (1, 1)\", \"(Y, W) at (1, 1)\", and \"(X, Y, W) at (1, 1, 1)\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-6-answer
+#| echo: true
+expand_grid(X = 0:1, Y = 0:1) |>
+  mutate(W = (X + Y) %% 2, prob = 0.25) |>
+  summarize(
+    `(X, Y) at (1, 1)` = sum(prob[X == 1 & Y == 1]),
+    `(X, W) at (1, 1)` = sum(prob[X == 1 & W == 1]),
+    `(Y, W) at (1, 1)` = sum(prob[Y == 1 & W == 1]),
+    `(X, Y, W) at (1, 1, 1)` = sum(prob[X == 1 & Y == 1 & W == 1])
+  ) |>
+  pivot_longer(everything(), names_to = "event", values_to = "joint_prob") |>
+  mutate(
+    product_marginals = c(0.5 * 0.5, 0.5 * 0.5, 0.5 * 0.5, 0.5 * 0.5 * 0.5),
+    independent_match = near(joint_prob, product_marginals)
+  )
+```
+
+###
+
+Every two-variable pair among `X`, `Y`, and `W` is genuinely independent (`joint_prob = 0.25 = 0.5 * 0.5`), because knowing a single fair coin flip tells you nothing about whether the two flips disagreed. Yet knowing *both* `X = 1` and `Y = 1` forces `W = 0`, collapsing `P(X = 1, Y = 1, W = 1)` to `0` instead of `0.125`.
+
+### Exercise 7
+
+When $X$ and $Y$ *are* independent discrete random variables, the PMF of their sum $S = X + Y$ is given by the discrete convolution $P(X + Y = s) = \sum_{k=0}^{s} P(X = k) P(Y = s - k)$. Verify analytically for $X \sim \text{Bin}(6, 0.35)$ and $Y \sim \text{Bin}(9, 0.35)$ across `s = 0:15` that `conv_pmf` matches `binom_15_pmf` (`dbinom(s, size = 15, prob = 0.35)`), printing all `16` rows with `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-7
+#| echo: false
+learnr2::question(
+  "When X and Y are independent discrete random variables, the PMF of their sum S = X + Y is given by the discrete convolution P(X + Y = s) = sum_{k=0}^{s} P(X = k) P(Y = s - k). Verify analytically for X ~ Bin(6, 0.35) and Y ~ Bin(9, 0.35) across s = 0:15 that conv_pmf matches binom_15_pmf (dbinom(s, size = 15, prob = 0.35)), printing all 16 rows with abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-7-answer
+#| echo: true
+tibble(s = 0:15) |>
+  mutate(
+    conv_pmf = map_dbl(
+      s,
+      ~ sum(dbinom(0:.x, size = 6, prob = 0.35) * dbinom(.x:0, size = 9, prob = 0.35))
+    ),
+    binom_15_pmf = dbinom(s, size = 15, prob = 0.35),
+    abs_diff = abs(conv_pmf - binom_15_pmf)
+  ) |>
+  print(n = 16)
+```
+
+###
+
+Every convolution entry agrees with `dbinom(s, 15, 0.35)` to `16` decimal places (`abs_diff <= 1.39e-16`), peaking at `s = 5` (`0.212`). By the Binomial story, counting successes in `6` independent `Bern(0.35)` trials plus `9` independent `Bern(0.35)` trials is simply counting successes across `15` independent `Bern(0.35)` trials.
+
+### Exercise 8
+
+Check why *both* assumptions in $\text{Bin}(n, p) + \text{Bin}(m, p) = \text{Bin}(n + m, p)$—equal success rates and independence—are indispensable. Over `s = 0:16`, compare three distributions that all share mean `6.40`: `"unequal_p"` (independent `Bin(8, 0.10) + Bin(8, 0.70)` via convolution), `"equal_p"` (`Bin(16, 0.40)`), and `"dependent_2x"` (`2 * X` where $X \sim \text{Bin}(8, 0.40)$, placing `dbinom(s %/% 2, 8, 0.40)` on even `s` and `0` on odd `s`), summarizing `mean_s`, `var_s`, `prob_at_6`, and `prob_odd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-8
+#| echo: false
+learnr2::question(
+  "Check why both assumptions in Bin(n, p) + Bin(m, p) = Bin(n + m, p)—equal success rates and independence—are indispensable. Over s = 0:16, compare three distributions that all share mean 6.40: \"unequal_p\" (independent Bin(8, 0.10) + Bin(8, 0.70) via convolution), \"equal_p\" (Bin(16, 0.40)), and \"dependent_2x\" (2 * X where X ~ Bin(8, 0.40), placing dbinom(s %/% 2, 8, 0.40) on even s and 0 on odd s), summarizing mean_s, var_s, prob_at_6, and prob_odd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-8-answer
+#| echo: true
+tibble(s = 0:16) |>
+  mutate(
+    unequal_p = map_dbl(s, ~ sum(dbinom(0:.x, 8, 0.10) * dbinom(.x:0, 8, 0.70))),
+    equal_p = dbinom(s, size = 16, prob = 0.40),
+    dependent_2x = if_else(s %% 2 == 0, dbinom(s %/% 2, size = 8, prob = 0.40), 0)
+  ) |>
+  pivot_longer(-s, names_to = "model", values_to = "pmf") |>
+  summarize(
+    mean_s = sum(s * pmf),
+    var_s = sum((s - mean_s)^2 * pmf),
+    prob_at_6 = pmf[s == 6],
+    prob_odd = sum(pmf[s %% 2 == 1]),
+    .by = model
+  )
+```
+
+###
+
+All three sums average `6.40`, yet unequal success rates (`0.10` and `0.70`) tighten variance from `3.84` down to `2.40` (`prob_at_6` rises from `0.198` to `0.247`), whereas doubling a single draw `X + X = 2X` inflates variance to `7.68` and leaves `prob_odd = 0`! Note the pitfall of confusing $X_1 + X_2$ (two independent draws, `equal_p`) with $2 X_1$ (one draw scaled by `2`, `dependent_2x`).
+
+### Exercise 9
+
+Verify $\text{Bin}(6, 0.35) + \text{Bin}(9, 0.35) = \text{Bin}(15, 0.35)$ empirically with Monte Carlo draws. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` independent draws of `x = rbinom(20000, size = 6, prob = 0.35)` and `y = rbinom(20000, size = 9, prob = 0.35)`, counts `draws` of `s = x + y` completed over `0:15`, computes `sim_pmf`, `exact_pmf`, `sim_cdf`, and `exact_cdf`, and filters to `s` in `2:9`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-9
+#| echo: false
+learnr2::question(
+  "Verify Bin(6, 0.35) + Bin(9, 0.35) = Bin(15, 0.35) empirically with Monte Carlo draws. Replace the code in that chunk so that with random seed 1, it simulates 20,000 independent draws of x = rbinom(20000, size = 6, prob = 0.35) and y = rbinom(20000, size = 9, prob = 0.35), counts draws of s = x + y completed over 0:15, computes sim_pmf, exact_pmf, sim_cdf, and exact_cdf, and filters to s in 2:9. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-9-answer
+#| echo: true
+set.seed(1)
+tibble(
+  x = rbinom(20000, size = 6, prob = 0.35),
+  y = rbinom(20000, size = 9, prob = 0.35)
+) |>
+  mutate(s = x + y) |>
+  count(s, name = "draws") |>
+  complete(s = 0:15, fill = list(draws = 0)) |>
+  mutate(
+    sim_pmf = draws / sum(draws),
+    exact_pmf = dbinom(s, size = 15, prob = 0.35),
+    sim_cdf = cumsum(sim_pmf),
+    exact_cdf = pbinom(s, size = 15, prob = 0.35)
+  ) |>
+  filter(s %in% 2:9)
+```
+
+###
+
+Across `20,000` simulated pairs, `sim_pmf` tracks `exact_pmf` within `0.006` at every integer (`0.209` vs `0.212` at the modal sum `s = 5`), and `sim_cdf` matches `exact_cdf` within `0.003` (`0.561` vs `0.564` at `s = 5`, `0.987` vs `0.988` at `s = 9`).
+
+### Exercise 10
+
+See what happens when two random variables have the *exact same* `Bin(6, 0.35)` and `Bin(9, 0.35)` marginal distributions as above, yet share `3` overlapping trials (`X_dep = b1 + b_shared` and `Y_dep = b_shared + b2`, with independent `b1 ~ Bin(3, 0.35)`, `b_shared ~ Bin(3, 0.35)`, `b2 ~ Bin(6, 0.35)`). Replace the code in that chunk so that with random seed `1` (`20,000` draws), it compares `"Independent: Bin(6, 0.35) + Bin(9, 0.35)"` against `"Dependent (3 Shared Trials)"` on `sim_mean`, `sim_var`, `prob_peak_5`, and `prob_tail_9plus`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-10
+#| echo: false
+learnr2::question(
+  "See what happens when two random variables have the exact same Bin(6, 0.35) and Bin(9, 0.35) marginal distributions as above, yet share 3 overlapping trials (X_dep = b1 + b_shared and Y_dep = b_shared + b2, with independent b1 ~ Bin(3, 0.35), b_shared ~ Bin(3, 0.35), b2 ~ Bin(6, 0.35)). Replace the code in that chunk so that with random seed 1 (20,000 draws), it compares \"Independent: Bin(6, 0.35) + Bin(9, 0.35)\" against \"Dependent (3 Shared Trials)\" on sim_mean, sim_var, prob_peak_5, and prob_tail_9plus. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-10-answer
+#| echo: true
+set.seed(1)
+tibble(
+  b1 = rbinom(20000, size = 3, prob = 0.35),
+  b_shared = rbinom(20000, size = 3, prob = 0.35),
+  b2 = rbinom(20000, size = 6, prob = 0.35),
+  indep_sum = rbinom(20000, size = 6, prob = 0.35) + rbinom(20000, size = 9, prob = 0.35)
+) |>
+  transmute(
+    `Independent: Bin(6, 0.35) + Bin(9, 0.35)` = indep_sum,
+    `Dependent (3 Shared Trials)` = (b1 + b_shared) + (b_shared + b2)
+  ) |>
+  pivot_longer(everything(), names_to = "regime", values_to = "total") |>
+  summarize(
+    sim_mean = mean(total),
+    sim_var = var(total),
+    prob_peak_5 = mean(total == 5),
+    prob_tail_9plus = mean(total >= 9),
+    .by = regime
+  )
+```
+
+###
+
+Even though `b1 + b_shared ~ Bin(6, 0.35)` and `b_shared + b2 ~ Bin(9, 0.35)` have the exact same individual marginals, double-counting `b_shared` jumps the sum's variance from `3.48` to `4.80`, flattens the `s = 5` peak from `0.210` to `0.175`, and nearly doubles the `9+` upper tail (`0.0440` to `0.0752`). Marginal distributions alone never determine the distribution of $X + Y$ without knowing how $X$ and $Y$ are coupled!
+
+### Exercise 11
+
+Make a rough plot comparing `20,000` simulated draws of the independent sum `Bin(6, 0.35) + Bin(9, 0.35)` (random seed `1`) against the exact `Bin(15, 0.35)` PMF before polishing it. Replace the code in that chunk to compute `sim_pmf` and `exact_pmf` across `s = 0:15` and plot `sim_pmf` as columns overlaid with a line and points for `exact_pmf`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-11
+#| echo: false
+learnr2::question(
+  "Make a rough plot comparing 20,000 simulated draws of the independent sum Bin(6, 0.35) + Bin(9, 0.35) (random seed 1) against the exact Bin(15, 0.35) PMF before polishing it. Replace the code in that chunk to compute sim_pmf and exact_pmf across s = 0:15 and plot sim_pmf as columns overlaid with a line and points for exact_pmf. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-11-answer
+#| echo: true
+#| fig-alt: "Bar and line chart of probability across combined counts s from 0 to 15 from 20,000 simulated draws of Bin(6, 0.35) + Bin(9, 0.35) in blue bars overlaid with black points and lines for exact Bin(15, 0.35). Both rise smoothly from near zero at s = 0 to a shared peak near 0.21 at s = 5, step down through 0.19 at s = 6 and 0.13 at s = 7, and taper to zero above s = 12."
+set.seed(1)
+tibble(
+  s = rbinom(20000, size = 6, prob = 0.35) + rbinom(20000, size = 9, prob = 0.35)
+) |>
+  count(s, name = "draws") |>
+  complete(s = 0:15, fill = list(draws = 0)) |>
+  mutate(
+    sim_pmf = draws / sum(draws),
+    exact_pmf = dbinom(s, size = 15, prob = 0.35)
+  ) |>
+  ggplot(aes(x = s, y = sim_pmf)) +
+  geom_col(fill = "steelblue", alpha = 0.7) +
+  geom_line(aes(y = exact_pmf)) +
+  geom_point(aes(y = exact_pmf), size = 2.5)
+```
+
+###
+
+Using a continuous numeric `x = s` axis leaves sparse tick labels (`0, 5, 10, 15`), whereas converting `factor(s)` in the finished plot labels every discrete support value `0` through `15` cleanly below its bar.
+
+### Exercise 12
+
+Polish that Binomial convolution figure into a publication-ready graphic. Keep random seed `1` with `20,000` simulated sums across discrete support `0` through `15`, format the y-axis as percentages, add a top legend distinguishing `"Simulated Bin(6, 0.35) + Bin(9, 0.35)"` bars from the `"Exact Bin(15, 0.35) PMF"` curve, apply a minimal theme, and add a title, a subtitle citing agreement within `0.60` percentage points (`20.9%` vs `21.2%` peak at `s = 5`), readable axis titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-12
+#| echo: false
+learnr2::question(
+  "Polish that Binomial convolution figure into a publication-ready graphic. Keep random seed 1 with 20,000 simulated sums across discrete support 0 through 15, format the y-axis as percentages, add a top legend distinguishing \"Simulated Bin(6, 0.35) + Bin(9, 0.35)\" bars from the \"Exact Bin(15, 0.35) PMF\" curve, apply a minimal theme, and add a title, a subtitle citing agreement within 0.60 percentage points (20.9% vs 21.2% peak at s = 5), readable axis titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-uniform-transformations-independence-and-binomial-sums-12-answer
+#| echo: true
+#| fig-alt: "Bar and line chart of combined successes s from 0 through 15 showing 20,000 simulated sums of independent Bin(6, 0.35) and Bin(9, 0.35) in blue bars overlaid with the exact Bin(15, 0.35) PMF curve in red. Simulated bars align closely with exact points at every integer, peaking at 20.9% versus 21.2% at s = 5 and 19.7% versus 19.1% at s = 6 before tapering below 1.0% from s = 10 through 15."
+set.seed(1)
+tibble(
+  s = rbinom(20000, size = 6, prob = 0.35) + rbinom(20000, size = 9, prob = 0.35)
+) |>
+  count(s, name = "draws") |>
+  complete(s = 0:15, fill = list(draws = 0)) |>
+  mutate(
+    sim_pmf = draws / sum(draws),
+    exact_pmf = dbinom(s, size = 15, prob = 0.35)
+  ) |>
+  ggplot(aes(x = factor(s), y = sim_pmf)) +
+  geom_col(aes(fill = "Simulated Bin(6, 0.35) + Bin(9, 0.35)"), width = 0.65, alpha = 0.85) +
+  geom_line(aes(y = exact_pmf, group = 1, color = "Exact Bin(15, 0.35) PMF"), linewidth = 0.9) +
+  geom_point(aes(y = exact_pmf, color = "Exact Bin(15, 0.35) PMF"), size = 2.6) +
+  scale_y_continuous(labels = label_percent()) +
+  scale_fill_manual(name = NULL, values = c("Simulated Bin(6, 0.35) + Bin(9, 0.35)" = "#2b6cb0")) +
+  scale_color_manual(name = NULL, values = c("Exact Bin(15, 0.35) PMF" = "#c53030")) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Distribution of Independent Binomial Sum: Bin(6, 0.35) + Bin(9, 0.35)",
+    subtitle = "20,000 simulated sums match exact Bin(15, 0.35) within 0.60 percentage points (20.9% vs 21.2% peak at s = 5)",
+    x = "Combined Successes Across 15 Trials (s)",
+    y = "Probability",
+    caption = "Source: 20,000 Monte Carlo draws (seed = 1) vs exact Bin(15, 0.35) convolution"
+  )
+```
+
+###
+
+Because $X \sim \text{Bin}(6, 0.35)$ and $Y \sim \text{Bin}(9, 0.35)$ count independent `Bern(0.35)` indicators at the same success rate, their sum follows `Bin(15, 0.35)` (`4.18%` simulated vs `4.22%` exact at `s >= 9`) without needing algebraic summation of $\binom{6}{k}\binom{9}{s-k}$ terms.
+
+## Summary
+
+This tutorial covered Chapter 3: Random Variables and Their Distributions from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how probability mass functions and cumulative distribution functions summarize discrete random variables, how Bernoulli indicators connect Binomial sampling with replacement to Hypergeometric sampling without replacement, and how discrete transformations, independence checks, and Binomial convolutions govern functions and sums of random variables.
+
+For exact reference details on R's discrete distribution parameterizations and numerical tail accuracy, consult the **stats** manual pages for [Binomial distributions (`dbinom()` and `pbinom()`)](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Binomial.html) and [Hypergeometric distributions (`dhyper()` and `phyper()`)](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Hypergeometric.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/random-variables/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto analysis pairs faceted Hypergeometric-to-Binomial convergence plots (`N = 20, 50, 500`) with Discrete Uniform transformation checks and a `20,000`-draw `Bin(6, 0.35) + Bin(9, 0.35)` convolution graphic.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/random-variables/`.
+
+###
+
+Chapter 4 ("Expectation") builds on PMFs and Bernoulli indicators to introduce expected value, linearity of expectation (even for dependent random variables!), variance, Geometric waiting times, and the Negative Binomial distribution.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "random-variables")
+```

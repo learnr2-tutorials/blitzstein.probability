@@ -1,0 +1,1114 @@
+---
+title: "Probability and Counting"
+subtitle: "Sample spaces, counting rules, birthday coincidences, story proofs, inclusion-exclusion, and the matching problem."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 1
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 1: Probability and Counting from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how sample spaces and counting rules govern sampling with and without replacement, why birthday coincidences grow quadratically with group size and intensify under uneven seasonal birth rates, and how story proofs and inclusion-exclusion solve Montmort's card-matching problem.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `probability-and-counting`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Probability and Counting"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named probability-and-counting. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Probability and Counting\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Every probability problem starts by specifying a *sample space* $S$ of all possible outcomes of an experiment and events $A \subseteq S$ whose probabilities obey nonnegativity ($P(A) \ge 0$), normalization ($P(S) = 1$), and countable additivity across disjoint events.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Attaching **tidyverse** loads **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[purrr](https://purrr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for enumerating sample spaces, running vectorized simulations, and plotting exact curves alongside **scales** percentage labels, while base R's **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** package supplies exact coincidence and combinatorial calculations.
+
+### Exercise 3
+
+In the R Terminal, run `?pbirthday`. CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?pbirthday. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     Computes answers to a generalised _birthday paradox_ problem.
+     'pbirthday' computes the probability of a coincidence and
+     'qbirthday' computes the smallest number of observations needed to
+     have at least a specified probability of coincidence.
+
+Usage:
+
+     qbirthday(prob = 0.5, classes = 365, coincident = 2)
+     pbirthday(n, classes = 365, coincident = 2)
+
+Details:
+
+     The birthday paradox is that a very small number of people, 23,
+     suffices to have a 50-50 chance that two or more of them have the
+     same birthday.  This function generalises the calculation to
+     probabilities other than 0.5, numbers of coincident events other
+     than 2, and numbers of classes other than 365.
+```
+
+###
+
+Notice two details in the documentation: both calculations assume `classes` (`365` by default) are *equiprobable*, and when `coincident > 2` (such as triple matches) the formula switches to a tight high-accuracy approximation rather than exact enumeration.
+
+## Sample spaces, counting rules, and birthday coincidences
+
+When outcomes are equally likely—a finite *Pebble World* where every pebble carries equal mass—the naive definition $P(A) = |A| / |S|$ reduces probability to systematic counting. This section explores the multiplication rule, the four-way sampling table, and why birthday collisions emerge far earlier than linear intuition predicts.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that enumerates all `36` ordered pairs of rolls from two fair six-sided dice (`die_1` and `die_2`, each `1` through `6`), computes their sum `total`, and prints all `11` possible sums (`2` through `12`) with the count of ordered outcomes (`outcomes`) and exact probability (`prob`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that enumerates all 36 ordered pairs of rolls from two fair six-sided dice (die_1 and die_2, each 1 through 6), computes their sum total, and prints all 11 possible sums (2 through 12) with the count of ordered outcomes (outcomes) and exact probability (prob). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-1-answer
+#| echo: true
+expand_grid(die_1 = 1:6, die_2 = 1:6) |>
+  mutate(total = die_1 + die_2) |>
+  count(total, name = "outcomes") |>
+  mutate(prob = outcomes / sum(outcomes)) |>
+  print(n = 11)
+```
+
+###
+
+In *Pebble World*, the `36` ordered pairs `(die_1, die_2)` are equally likely pebbles of mass `1/36` (`0.0278`), whereas the `11` sums are *not* equally likely: `7` collects `6` ordered outcomes (`0.167`) while `2` and `12` collect only `1` (`0.0278`). Treating the `11` sums as equally likely (`1/11` each) is the classic symmetry mistake that the naive definition warns against.
+
+### Exercise 2
+
+Compare the four cells of the chapter's sampling table when choosing `k = 3` items from `n = 10` distinct labels. Replace the code in that chunk with a four-row tibble listing each sampling `rule` (`"Ordered, with replacement"`, `"Ordered, without replacement"`, `"Unordered, with replacement"`, and `"Unordered, without replacement"`) alongside its exact count `ways` ($n^k$, $\frac{n!}{(n-k)!}$, $\binom{n+k-1}{k}$, and $\binom{n}{k}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-2
+#| echo: false
+learnr2::question(
+  "Compare the four cells of the chapter's sampling table when choosing k = 3 items from n = 10 distinct labels. Replace the code in that chunk with a four-row tibble listing each sampling rule (\"Ordered, with replacement\", \"Ordered, without replacement\", \"Unordered, with replacement\", and \"Unordered, without replacement\") alongside its exact count ways. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-2-answer
+#| echo: true
+tibble(
+  rule = c(
+    "Ordered, with replacement",
+    "Ordered, without replacement",
+    "Unordered, with replacement",
+    "Unordered, without replacement"
+  ),
+  ways = c(10^3, prod(10:8), choose(10 + 3 - 1, 3), choose(10, 3))
+)
+```
+
+###
+
+Even for `n = 10` and `k = 3`, toggling order and replacement shrinks the count more than eightfold from `1,000` ordered sequences with replacement to `720` permutations without replacement, `220` multisets with replacement, and `120` unordered subsets. Dividing `720` ordered draws by `3! = 6` adjusts for overcounting the six permutations of every three-element subset.
+
+### Exercise 3
+
+See how sampling without replacement differs from sampling with replacement when dealing `2` cards from a standard `52`-card deck containing `4` Aces and `48` non-Aces. Replace the code in that chunk with a tibble for `aces` equal to `0`, `1`, and `2` showing `without_replacement`, `with_replacement`, and their `ratio` (`without_replacement / with_replacement`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-3
+#| echo: false
+learnr2::question(
+  "See how sampling without replacement differs from sampling with replacement when dealing 2 cards from a standard 52-card deck containing 4 Aces and 48 non-Aces. Replace the code in that chunk with a tibble for aces equal to 0, 1, and 2 showing without_replacement, with_replacement, and their ratio (without_replacement / with_replacement). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-3-answer
+#| echo: true
+tibble(
+  aces = 0:2,
+  without_replacement = choose(4, aces) * choose(48, 2 - aces) / choose(52, 2),
+  with_replacement = choose(2, aces) * (4 / 52)^aces * (48 / 52)^(2 - aces),
+  ratio = without_replacement / with_replacement
+)
+```
+
+###
+
+Dealing without replacement cuts the chance of pocket Aces by nearly a quarter (`0.00452` vs `0.00592`, a ratio of `0.765`) because removing one Ace drops the second card's Ace probability from `4/52` to `3/51`. Note that whether you count unordered hands ($\binom{4}{2}/\binom{52}{2}$) or ordered deals ($\frac{4 \times 3}{52 \times 51}$), the probability `0.00452` is identical as long as numerator and denominator treat order consistently.
+
+### Exercise 4
+
+Turn to the birthday problem on a uniform `365`-day calendar (excluding February 29), where `k` people are sampled *with replacement* from `365` days. Replace the code in that chunk to build a tibble across group sizes `k` from `2` to `80` with the number of distinct pairs `pairs`, the exact probability `exact_prob` that at least two people share a birthday, and the naive linear guess `naive_linear` (`k / 365`), filtering to `k` in `10, 20, 22, 23, 30, 50, 70`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-4
+#| echo: false
+learnr2::question(
+  "Turn to the birthday problem on a uniform 365-day calendar (excluding February 29), where k people are sampled with replacement from 365 days. Replace the code in that chunk to build a tibble across group sizes k from 2 to 80 with the number of distinct pairs pairs, the exact probability exact_prob that at least two people share a birthday, and the naive linear guess naive_linear (k / 365), filtering to k in 10, 20, 22, 23, 30, 50, 70. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-4-answer
+#| echo: true
+tibble(
+  k = 2:80,
+  pairs = choose(k, 2),
+  exact_prob = map_dbl(k, pbirthday),
+  naive_linear = k / 365
+) |>
+  filter(k %in% c(10, 20, 22, 23, 30, 50, 70))
+```
+
+###
+
+At `k = 23` people, the exact collision probability crosses half (`0.507`, up from `0.476` at `k = 22`) while the linear guess `23 / 365` sits at `0.0630`. Linear intuition answers the wrong question—the probability that someone matches *your* specific birthday—whereas `23` people form `253` distinct pairs (`1,225` pairs by `k = 50`, where collision hits `0.970`).
+
+### Exercise 5
+
+Find the exact minimum group sizes needed to cross standard coincidence milestones. Replace the code in that chunk with a tibble for `target_prob` values `0.50`, `0.75`, `0.90`, and `0.99` showing the smallest group size `min_k` reaching at least `target_prob` on a `365`-day calendar, alongside `prob_at_min_k` and `prob_one_fewer` (at `min_k - 1`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-5
+#| echo: false
+learnr2::question(
+  "Find the exact minimum group sizes needed to cross standard coincidence milestones. Replace the code in that chunk with a tibble for target_prob values 0.50, 0.75, 0.90, and 0.99 showing the smallest group size min_k reaching at least target_prob on a 365-day calendar, alongside prob_at_min_k and prob_one_fewer (at min_k - 1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-5-answer
+#| echo: true
+tibble(target_prob = c(0.50, 0.75, 0.90, 0.99)) |>
+  mutate(
+    min_k = map_int(target_prob, ~ qbirthday(prob = .x)),
+    prob_at_min_k = map_dbl(min_k, pbirthday),
+    prob_one_fewer = map_dbl(min_k - 1, pbirthday)
+  )
+```
+
+###
+
+Crossing `50%`, `75%`, `90%`, and `99%` collision probability takes just `23`, `32`, `41`, and `57` people (`0.507`, `0.753`, `0.903`, and `0.990`), even though `100%` certainty by the pigeonhole principle requires `366` people. Computing the complement $1 - \frac{365 \times 364 \times \dots \times (365 - k + 1)}{365^k}$ avoids enumerating overlapping multi-way collisions directly.
+
+### Exercise 6
+
+Check how closely the chapter's exponential pair approximation $1 - e^{-\binom{k}{2} / 365}$ matches the exact birthday probability. Replace the code in that chunk with a tibble for `k` in `10, 23, 30, 50, 70` showing `exact_prob`, `exp_approx`, and `abs_error` (the absolute difference between the two). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-6
+#| echo: false
+learnr2::question(
+  "Check how closely the chapter's exponential pair approximation 1 - e^(-k(k - 1) / (2 * 365)) matches the exact birthday probability. Replace the code in that chunk with a tibble for k in 10, 23, 30, 50, 70 showing exact_prob, exp_approx, and abs_error (the absolute difference between the two). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-6-answer
+#| echo: true
+tibble(k = c(10, 23, 30, 50, 70)) |>
+  mutate(
+    exact_prob = map_dbl(k, pbirthday),
+    exp_approx = 1 - exp(-choose(k, 2) / 365),
+    abs_error = abs(exact_prob - exp_approx)
+  )
+```
+
+###
+
+Using $1 - x \approx e^{-x}$ on the factors of the no-match product gives `0.500` vs `0.507` at `k = 23` (error `0.00730`) and stays within `0.0100` across every tested group size. Setting $\binom{k}{2} / N \approx \ln 2$ shows that collisions across $N$ hash buckets cross `50%` near $k \approx 1.18 \sqrt{N}$, which is why a `64`-bit hash collides after roughly `5` billion draws rather than $1.8 \times 10^{19}$.
+
+### Exercise 7
+
+Now examine *triple-birthday* coincidences (`3` or more people sharing the same birthday) compared with pair coincidences. Replace the code in that chunk with a tibble for `k` in `23, 50, 80, 87, 88, 100` comparing `pair_match` (`2+` on the same day) against `triple_match` (`3+` on the same day). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-7
+#| echo: false
+learnr2::question(
+  "Now examine triple-birthday coincidences (3 or more people sharing the same birthday) compared with pair coincidences. Replace the code in that chunk with a tibble for k in 23, 50, 80, 87, 88, 100 comparing pair_match (2+ on the same day) against triple_match (3+ on the same day). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-7-answer
+#| echo: true
+tibble(k = c(23, 50, 80, 87, 88, 100)) |>
+  mutate(
+    pair_match = map_dbl(k, ~ pbirthday(.x, coincident = 2)),
+    triple_match = map_dbl(k, ~ pbirthday(.x, coincident = 3))
+  )
+```
+
+###
+
+At `k = 23`, a triple birthday is rare (`0.0144` vs `0.507` for a pair), and crossing `50%` for a triple match requires `88` people (`0.510`, up from `0.499` at `k = 87`). Each specific trio of people shares one common birthday with probability $1 / 365^2$, so $\binom{k}{3}$ trios must climb near $365^2 \ln 2$ before a triple match becomes likely.
+
+### Exercise 8
+
+Real human births are not perfectly uniform across the year: late summer and September carry higher birth rates than winter. Replace the code in that chunk to build a `365`-day table assigning days `182` through `273` relative weight `1.50`, winter days `1` through `59` and `335` through `365` weight `0.70`, and all remaining days weight `0.90`, normalize those weights into daily probabilities `prob`, and summarize `min_prob`, `max_prob`, the two-person match probability `seasonal_pair_prob` ($\sum_{j=1}^{365} p_j^2$), `uniform_pair_prob` (`1 / 365`), and `pct_increase`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-8
+#| echo: false
+learnr2::question(
+  "Real human births are not perfectly uniform across the year: late summer and September carry higher birth rates than winter. Replace the code in that chunk to build a 365-day table assigning days 182 through 273 relative weight 1.50, winter days 1 through 59 and 335 through 365 weight 0.70, and all remaining days weight 0.90, normalize those weights into daily probabilities prob, and summarize min_prob, max_prob, the two-person match probability seasonal_pair_prob (sum of prob^2), uniform_pair_prob (1 / 365), and pct_increase. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-8-answer
+#| echo: true
+tibble(day = 1:365) |>
+  mutate(
+    raw_weight = case_when(
+      day %in% 182:273 ~ 1.50,
+      day %in% c(1:59, 335:365) ~ 0.70,
+      TRUE ~ 0.90
+    ),
+    prob = raw_weight / sum(raw_weight)
+  ) |>
+  summarize(
+    min_prob = min(prob),
+    max_prob = max(prob),
+    seasonal_pair_prob = sum(prob^2),
+    uniform_pair_prob = 1 / 365,
+    pct_increase = (seasonal_pair_prob / uniform_pair_prob - 1) * 100
+  )
+```
+
+###
+
+For two people, the match probability $\sum_{j=1}^{365} p_j^2 = \frac{1}{365} + \sum_{j=1}^{365}(p_j - \frac{1}{365})^2$ rises from `0.00274` to `0.00299` (`8.99%` higher) when daily probabilities vary between `0.00191` and `0.00410`. Because any deviation from `1/365` adds positive squared terms, a uniform calendar is the *worst-case minimum* for birthday collisions.
+
+### Exercise 9
+
+Test that uneven-seasonality effect for larger groups via simulation. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` rooms at each group size `k` in `15, 20, 23, 30` using those same seasonal weights (`1.50` on days `182`–`273`, `0.70` on days `1`–`59` and `335`–`365`, `0.90` otherwise) and compares `uniform_exact` against `seasonal_sim` and `increase` (`seasonal_sim - uniform_exact`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-9
+#| echo: false
+learnr2::question(
+  "Test that uneven-seasonality effect for larger groups via simulation. Replace the code in that chunk so that with random seed 1, it simulates 20,000 rooms at each group size k in 15, 20, 23, 30 using those same seasonal weights (1.50 on days 182-273, 0.70 on days 1-59 and 335-365, 0.90 otherwise) and compares uniform_exact against seasonal_sim and increase (seasonal_sim - uniform_exact). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-9-answer
+#| echo: true
+set.seed(1)
+seasonal_weights <- case_when(
+  1:365 %in% 182:273 ~ 1.50,
+  1:365 %in% c(1:59, 335:365) ~ 0.70,
+  TRUE ~ 0.90
+)
+
+tibble(k = c(15, 20, 23, 30)) |>
+  mutate(
+    uniform_exact = map_dbl(k, pbirthday),
+    seasonal_sim = map_dbl(
+      k,
+      ~ mean(replicate(20000, any(duplicated(sample.int(365, .x, replace = TRUE, prob = seasonal_weights)))))
+    ),
+    increase = seasonal_sim - uniform_exact
+  )
+```
+
+###
+
+Seasonal concentration lifts collision rates at every tested size—from `0.411` to `0.439` at `k = 20` (`+0.0272`) and from `0.507` to `0.530` at `k = 23` (`+0.0223`). Crowding more births into late summer and September boosts collisions there by more than sparser winter months reduce them.
+
+### Exercise 10
+
+Build a rough comparison plot before polishing the section's final figure. Replace the code in that chunk to plot `Probability` against group size `k` from `2` to `80` as three colored lines: `"Pair Match (2+)"`, `"Triple Match (3+)"`, and `"Naive Linear (k / 365)"`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-10
+#| echo: false
+learnr2::question(
+  "Build a rough comparison plot before polishing the section's final figure. Replace the code in that chunk to plot Probability against group size k from 2 to 80 as three colored lines: \"Pair Match (2+)\", \"Triple Match (3+)\", and \"Naive Linear (k / 365)\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-10-answer
+#| echo: true
+#| fig-alt: "Line chart of coincidence probability against group size k from 2 to 80 for three curves: Pair Match (2+), Triple Match (3+), and Naive Linear (k / 365). Pair Match climbs along a steep S-curve past 0.50 at k = 23 toward 1.00 above k = 60, while Naive Linear rises slowly to 0.22 at k = 80 and Triple Match curves upward past Naive Linear near k = 52 to reach 0.42 at k = 80."
+tibble(k = 2:80) |>
+  mutate(
+    `Pair Match (2+)` = map_dbl(k, ~ pbirthday(.x, coincident = 2)),
+    `Triple Match (3+)` = map_dbl(k, ~ pbirthday(.x, coincident = 3)),
+    `Naive Linear (k / 365)` = k / 365
+  ) |>
+  pivot_longer(-k, names_to = "Model", values_to = "Probability") |>
+  ggplot(aes(x = k, y = Probability, color = Model)) +
+  geom_line()
+```
+
+###
+
+Notice where the curves cross: `"Pair Match (2+)"` shoots steeply upward and saturates near `1.00` past `k = 60`, while `"Triple Match (3+)"` starts flatter than `"Naive Linear (k / 365)"` before overtaking it around `k = 52` (`0.143` vs `0.142`) and climbing to `0.420` by `k = 80`.
+
+### Exercise 11
+
+Polish that three-curve chart into a finished graphic. Format the y-axis as percentages, add a horizontal dashed reference line at `50%`, mark the `k = 23` (`50.7%`) pair crossover with a point, apply a minimal theme, and add a clear title, a subtitle citing concrete numbers at `k = 23` and `k = 50`, readable axis and legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-11
+#| echo: false
+learnr2::question(
+  "Polish that three-curve chart into a finished graphic. Format the y-axis as percentages, add a horizontal dashed reference line at 50%, mark the k = 23 (50.7%) pair crossover with a point, apply a minimal theme, and add a clear title, a subtitle citing concrete numbers at k = 23 and k = 50, readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-11-answer
+#| echo: true
+#| fig-alt: "Line chart of birthday coincidence probability (0% to 100%) across group sizes k from 2 to 80 comparing Pair Match (2+ Same Day), Triple Match (3+ Same Day), and Naive Linear (k / 365) with a dashed 50% threshold line. A point marks Pair Match crossing 50% at k = 23 (50.7% versus 6.3% linear) on its way to 97.0% at k = 50, while Triple Match reaches 42.0% at k = 80."
+tibble(k = 2:80) |>
+  mutate(
+    `Pair Match (2+ Same Day)` = map_dbl(k, ~ pbirthday(.x, coincident = 2)),
+    `Triple Match (3+ Same Day)` = map_dbl(k, ~ pbirthday(.x, coincident = 3)),
+    `Naive Linear (k / 365)` = k / 365
+  ) |>
+  pivot_longer(-k, names_to = "Comparison", values_to = "Probability") |>
+  ggplot(aes(x = k, y = Probability, color = Comparison)) +
+  geom_hline(yintercept = 0.5, linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 1) +
+  annotate("point", x = 23, y = pbirthday(23), size = 2.5, color = "black") +
+  scale_y_continuous(labels = label_percent()) +
+  theme_minimal() +
+  labs(
+    title = "Birthday Coincidence Probability by Group Size (k = 2 to 80)",
+    subtitle = "Pair collisions cross 50% at k = 23 (50.7% vs 6.3% linear) and hit 97.0% by k = 50",
+    x = "Group Size (Number of People)",
+    y = "Coincidence Probability",
+    color = "Curve",
+    caption = "Source: Exact 365-day calculations (Blitzstein & Hwang, Ch. 1)"
+  )
+```
+
+###
+
+Quadratic growth in $\binom{k}{2}$ pairs drives the sharp S-curve for pair collisions (`50.7%` at `k = 23`, `97.0%` at `k = 50`), whereas cubic growth in $\binom{k}{3}$ trios scaled by $1 / 365^2$ keeps triple collisions below `50%` until `k = 88`.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze counting rules and birthday coincidences
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: sample-spaces-counting-rules-and-birthday-coincidences-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze counting rules and birthday coincidences In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8b24c19 (HEAD -> main, origin/main) Analyze counting rules and birthday coincidences
+3a19e07 Initial commit
+```
+
+###
+
+Whenever outcomes are equally likely, framing whether selections are ordered or unordered and made with or without replacement turns seemingly paradoxical coincidence questions into transparent counting calculations.
+
+## Story proofs, inclusion-exclusion, and the matching problem
+
+Algebraic factorial manipulations often obscure *why* a combinatorial identity is true, whereas a *story proof* proves two expressions equal by showing they count the exact same collection of outcomes in two different ways. When events overlap rather than partition cleanly, inclusion-exclusion systematically corrects for overcounting and unlocks Montmort's classic card-matching problem.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that verifies Pascal's identity $\binom{n}{k} = \binom{n-1}{k-1} + \binom{n-1}{k}$ for choosing `k` committee members (`k = 1` through `5`) from `n = 8` people when one person is `"Alice"`. Compute `total_committees` ($\binom{8}{k}$), `with_alice` ($\binom{7}{k-1}$), `without_alice` ($\binom{7}{k}$), `split_sum`, and a logical check `exact_match`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that verifies Pascal's identity for choosing k committee members (k = 1 through 5) from n = 8 people when one person is \"Alice\". Compute total_committees, with_alice, without_alice, split_sum, and a logical check exact_match. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-1-answer
+#| echo: true
+tibble(n = 8L, k = 1:5) |>
+  mutate(
+    total_committees = choose(n, k),
+    with_alice = choose(n - 1, k - 1),
+    without_alice = choose(n - 1, k),
+    split_sum = with_alice + without_alice,
+    exact_match = total_committees == split_sum
+  )
+```
+
+###
+
+A story proof avoids factorial algebra by partitioning all size-`k` committees into two disjoint groups: committees containing Alice (choose the other `k - 1` members from the remaining `7`) and committees excluding her (choose all `k` from those `7`). At `k = 3`, the `56` total committees split cleanly into `21` with Alice and `35` without her.
+
+### Exercise 2
+
+Verify the chapter's team-captain story identity $k \binom{n}{k} = n \binom{n-1}{k-1}$ across squad sizes `k = 1` through `6` drawn from `n = 10` players. Replace the code in that chunk with a tibble showing `k`, `team_then_captain`, `captain_then_rest`, and `exact_match`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-2
+#| echo: false
+learnr2::question(
+  "Verify the chapter's team-captain story identity across squad sizes k = 1 through 6 drawn from n = 10 players. Replace the code in that chunk with a tibble showing k, team_then_captain, captain_then_rest, and exact_match. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-2-answer
+#| echo: true
+tibble(k = 1:6) |>
+  mutate(
+    team_then_captain = k * choose(10, k),
+    captain_then_rest = 10 * choose(9, k - 1),
+    exact_match = team_then_captain == captain_then_rest
+  )
+```
+
+###
+
+Picking a `k`-person team first and naming one of those `k` players captain counts the exact same captioned rosters as picking one of the `10` players as captain first and choosing `k - 1` teammates from the remaining `9`. At `k = 4`, both counting paths yield `840` (`4 * 210` and `10 * 84`).
+
+### Exercise 3
+
+Test Vandermonde's identity $\sum_{j=0}^{k} \binom{m}{j}\binom{n}{k-j} = \binom{m+n}{k}$ for selecting `k = 5` delegates from `m = 8` juniors and `n = 10` seniors. Replace the code in that chunk with a tibble over `j` from `0` to `5` juniors showing `junior_ways`, `senior_ways`, `joint_ways` (`junior_ways * senior_ways`), `running_sum`, and `pooled_total` ($\binom{18}{5}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-3
+#| echo: false
+learnr2::question(
+  "Test Vandermonde's identity for selecting k = 5 delegates from m = 8 juniors and n = 10 seniors. Replace the code in that chunk with a tibble over j from 0 to 5 juniors showing junior_ways, senior_ways, joint_ways (junior_ways * senior_ways), running_sum, and pooled_total. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-3-answer
+#| echo: true
+tibble(j = 0:5) |>
+  mutate(
+    junior_ways = choose(8, j),
+    senior_ways = choose(10, 5 - j),
+    joint_ways = junior_ways * senior_ways,
+    running_sum = cumsum(joint_ways),
+    pooled_total = choose(8 + 10, 5)
+  )
+```
+
+###
+
+Splitting a `5`-delegate committee by the exact count of juniors `j` (`0` through `5`) breaks $\binom{18}{5} = 8,568$ into six disjoint cases (`252`, `1,680`, `3,360`, `2,520`, `700`, and `56`) whose cumulative sum lands at `8,568`. Dividing each `joint_ways` entry by `8,568` produces the hypergeometric probabilities that Chapter 3 studies formally.
+
+### Exercise 4
+
+When events overlap instead of forming disjoint cases, inclusion-exclusion alternates adding and subtracting intersections. Replace the code in that chunk to examine integers `1` through `60` divisible by `2` ($A$), `3` ($B$), or `5` ($C$), printing a four-row tibble (`step`, `count`, `prob` out of `60`) for adding singles ($|A| + |B| + |C|$), subtracting pairwise overlaps, adding back the triple overlap $|A \cap B \cap C|$, and counting `A | B | C` directly. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-4
+#| echo: false
+learnr2::question(
+  "When events overlap instead of forming disjoint cases, inclusion-exclusion alternates adding and subtracting intersections. Replace the code in that chunk to examine integers 1 through 60 divisible by 2 (A), 3 (B), or 5 (C), printing a four-row tibble (step, count, prob out of 60) for adding singles, subtracting pairwise overlaps, adding back the triple overlap, and counting A | B | C directly. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-4-answer
+#| echo: true
+tibble(x = 1:60) |>
+  summarize(
+    s1 = sum(x %% 2 == 0) + sum(x %% 3 == 0) + sum(x %% 5 == 0),
+    s2 = s1 - sum(x %% 6 == 0) - sum(x %% 10 == 0) - sum(x %% 15 == 0),
+    s3 = s2 + sum(x %% 30 == 0),
+    direct = sum(x %% 2 == 0 | x %% 3 == 0 | x %% 5 == 0)
+  ) |>
+  pivot_longer(everything(), names_to = "step", values_to = "count") |>
+  mutate(
+    step = c(
+      "1. Add singles",
+      "2. Subtract pairs",
+      "3. Add triple",
+      "4. Direct union"
+    ),
+    prob = count / 60
+  )
+```
+
+###
+
+Adding the three single counts (`30 + 20 + 12 = 62`, or `1.03` of `60` integers) overcounts multiples of `6`, `10`, and `15`, while subtracting pairwise overlaps (`20` total) under-shoots to `42` (`0.700`) because `30` and `60` were added three times and subtracted three times. Adding back those `2` multiples of `30` restores the exact union of `44` (`0.733`).
+
+### Exercise 5
+
+Apply counting directly to Montmort's matching problem on a tiny `4`-card deck (`1` through `4`), where a *match* occurs whenever card `i` lands in position `i`. Replace the code in that chunk to generate all `24` permutations of `1:4`, count how many fixed-point `matches` each permutation has, and print the number of `permutations` and exact `prob` for every realized match count. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-5
+#| echo: false
+learnr2::question(
+  "Apply counting directly to Montmort's matching problem on a tiny 4-card deck (1 through 4), where a match occurs whenever card i lands in position i. Replace the code in that chunk to generate all 24 permutations of 1:4, count how many fixed-point matches each permutation has, and print the number of permutations and exact prob for every realized match count. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-5-answer
+#| echo: true
+expand_grid(c1 = 1:4, c2 = 1:4, c3 = 1:4, c4 = 1:4) |>
+  filter(c1 != c2, c1 != c3, c1 != c4, c2 != c3, c2 != c4, c3 != c4) |>
+  mutate(matches = (c1 == 1) + (c2 == 2) + (c3 == 3) + (c4 == 4)) |>
+  count(matches, name = "permutations") |>
+  mutate(prob = permutations / sum(permutations))
+```
+
+###
+
+Out of `24` permutations, `9` are *derangements* with `0` matches (`0.375`), leaving `15` permutations (`0.625`) with at least one match (`8` with `1`, `6` with `2`, and `1` with `4`). Notice `matches = 3` is missing completely: if three cards occupy their own positions, the fourth card is forced into its own position too.
+
+### Exercise 6
+
+For an `n`-card deck, inclusion-exclusion shows $P(\text{at least } 1 \text{ match}) = 1 - \frac{1}{2!} + \frac{1}{3!} - \dots + (-1)^{n-1}\frac{1}{n!}$ because any $k$ specified cards match with probability $\frac{(n-k)!}{n!}$ across $\binom{n}{k}$ choices, simplifying to $1/k!$. Replace the code in that chunk to trace the partial sums `partial_sum` for `terms_used = 1` through `6` on a `6`-card deck alongside the `6`-card `exact_prob` and `signed_error`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-6
+#| echo: false
+learnr2::question(
+  "Trace the inclusion-exclusion partial sums partial_sum for terms_used = 1 through 6 on a 6-card deck alongside the 6-card exact_prob and signed_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-6-answer
+#| echo: true
+tibble(terms_used = 1:6) |>
+  mutate(
+    partial_sum = map_dbl(terms_used, ~ sum((-1)^(0:(.x - 1)) / factorial(1:.x))),
+    exact_prob = sum((-1)^(0:5) / factorial(1:6)),
+    signed_error = partial_sum - exact_prob
+  )
+```
+
+###
+
+Stopping inclusion-exclusion after odd versus even numbers of terms alternates strictly above and below the true value (`1.000`, `0.500`, `0.667`, `0.625`, `0.633`, `0.632`), giving guaranteed upper and lower Bonferroni bounds at every step. Five terms (`0.633`) already bracket the exact `6`-card answer (`0.632`) to within `0.00139`.
+
+### Exercise 7
+
+Now track how fast that exact inclusion-exclusion probability converges to $1 - 1/e$ as the deck grows from `n = 2` to `50` cards. Replace the code in that chunk to compute `exact_match_prob`, `asymptotic_limit` ($1 - 1/e$), and `abs_diff` across `n` from `2` to `50`, filtering to `n` in `2, 3, 4, 5, 6, 8, 10, 20, 50`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-7
+#| echo: false
+learnr2::question(
+  "Now track how fast that exact inclusion-exclusion probability converges to 1 - 1/e as the deck grows from n = 2 to 50 cards. Replace the code in that chunk to compute exact_match_prob, asymptotic_limit (1 - 1/e), and abs_diff across n from 2 to 50, filtering to n in 2, 3, 4, 5, 6, 8, 10, 20, 50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-7-answer
+#| echo: true
+tibble(n = 2:50) |>
+  mutate(
+    exact_match_prob = map_dbl(n, ~ sum((-1)^(0:(.x - 1)) / factorial(1:.x))),
+    asymptotic_limit = 1 - 1 / exp(1),
+    abs_diff = abs(exact_match_prob - asymptotic_limit)
+  ) |>
+  filter(n %in% c(2, 3, 4, 5, 6, 8, 10, 20, 50))
+```
+
+###
+
+Because factorials explode, convergence to $1 - 1/e \approx 0.63212$ is extraordinarily rapid: by `n = 8` cards `abs_diff` is just `0.00000250`, and by `n = 20` and `50` it hits `0` at double-precision limits. A `50`-card shuffle and an `8`-card shuffle have virtually the exact same `63.2%` chance of producing at least one match.
+
+### Exercise 8
+
+Cross-check that exact formula with Monte Carlo simulation across deck sizes. Replace the code in that chunk so that with random seed `1`, it simulates `10,000` random shuffles for each deck size `n` in `2, 3, 4, 5, 10, 25, 50` and compares `exact_prob` against `sim_prob` (the share of shuffles with at least one match) and `diff` (`sim_prob - exact_prob`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-8
+#| echo: false
+learnr2::question(
+  "Cross-check that exact formula with Monte Carlo simulation across deck sizes. Replace the code in that chunk so that with random seed 1, it simulates 10,000 random shuffles for each deck size n in 2, 3, 4, 5, 10, 25, 50 and compares exact_prob against sim_prob (the share of shuffles with at least one match) and diff (sim_prob - exact_prob). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-8-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(2, 3, 4, 5, 10, 25, 50)) |>
+  mutate(
+    exact_prob = map_dbl(n, ~ sum((-1)^(0:(.x - 1)) / factorial(1:.x))),
+    sim_prob = map_dbl(
+      n,
+      ~ mean(replicate(10000, any(sample.int(.x) == seq_len(.x))))
+    ),
+    diff = sim_prob - exact_prob
+  )
+```
+
+###
+
+Every `10,000`-shuffle estimate lands within `0.0071` of the analytical inclusion-exclusion value—capturing the jump from `0.504` at `n = 2` up to `0.666` at `n = 3` and the flat plateau near `0.632` from `n = 10` through `n = 50` (`0.632`, `0.626`, `0.638`). Pairing exact formulas with quick simulations catches off-by-one sign or factorial bugs immediately.
+
+### Exercise 9
+
+Look beyond whether *at least one* match occurs and inspect the entire distribution of total matches `0, 1, 2, ...` on a `50`-card deck. Replace the code in that chunk so that with random seed `1`, it simulates `10,000` shuffles of `50` cards, counts `shuffles` for each realized total `matches`, and compares `sim_prob` against the reciprocal-factorial sequence `limit_prob` ($1 / (e \cdot k!)$, where $k$ is `matches`) and `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-9
+#| echo: false
+learnr2::question(
+  "Look beyond whether at least one match occurs and inspect the entire distribution of total matches 0, 1, 2, ... on a 50-card deck. Replace the code in that chunk so that with random seed 1, it simulates 10,000 shuffles of 50 cards, counts shuffles for each realized total matches, and compares sim_prob against the reciprocal-factorial sequence limit_prob (1 / (e * k!), where k is matches) and abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-9-answer
+#| echo: true
+set.seed(1)
+tibble(matches = replicate(10000, sum(sample.int(50) == 1:50))) |>
+  count(matches, name = "shuffles") |>
+  mutate(
+    sim_prob = shuffles / sum(shuffles),
+    limit_prob = exp(-1) / factorial(matches),
+    abs_diff = abs(sim_prob - limit_prob)
+  )
+```
+
+###
+
+Zero matches (`3,758` shuffles, `0.376`) and one match (`3,680` shuffles, `0.368`) occur almost equally often—both matching $1/e \approx 0.368$—followed by `0.181` at two matches ($1/(2e) \approx 0.184$) and `0.0570` at three ($1/(6e) \approx 0.0613$). Those $e^{-1}/k!$ weights define the `Poisson(1)` distribution, previewing how weakly dependent rare indicators behave in later chapters.
+
+### Exercise 10
+
+Check how the average and spread of total matches behave as deck size changes. Replace the code in that chunk so that with random seed `1`, it simulates `10,000` shuffles for each deck size `n` in `2, 4, 10, 50` and summarizes `mean_matches` and `var_matches`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-10
+#| echo: false
+learnr2::question(
+  "Check how the average and spread of total matches behave as deck size changes. Replace the code in that chunk so that with random seed 1, it simulates 10,000 shuffles for each deck size n in 2, 4, 10, 50 and summarizes mean_matches and var_matches. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-10-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(2, 4, 10, 50)) |>
+  mutate(
+    draws = map(n, ~ replicate(10000, sum(sample.int(.x) == seq_len(.x)))),
+    mean_matches = map_dbl(draws, mean),
+    var_matches = map_dbl(draws, var)
+  ) |>
+  select(-draws)
+```
+
+###
+
+Whether the deck has `2` cards or `50` cards, both `mean_matches` (`1.01`, `0.993`, `0.993`, `0.985`) and `var_matches` (`1.00`, `1.02`, `0.996`, `0.985`) stay anchored at `1`! By symmetry each of the $n$ positions matches with probability $1/n$, so $n$ positions average $n \times (1/n) = 1$ match regardless of $n$.
+
+### Exercise 11
+
+Make a rough plot of the `50`-card match distribution before polishing it. Replace the code in that chunk so that with random seed `1`, it simulates `10,000` shuffles of a `50`-card deck, computes `sim_prob` and `limit_prob` ($1 / (e \cdot k!)$) across `matches` from `0` through `7`, and plots `sim_prob` as columns overlaid with a line and points for `limit_prob`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-11
+#| echo: false
+learnr2::question(
+  "Make a rough plot of the 50-card match distribution before polishing it. Replace the code in that chunk so that with random seed 1, it simulates 10,000 shuffles of a 50-card deck, computes sim_prob and limit_prob (1 / (e * k!)) across matches from 0 through 7, and plots sim_prob as columns overlaid with a line and points for limit_prob. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-11-answer
+#| echo: true
+#| fig-alt: "Bar and line chart of simulated match probabilities across 0 to 7 matches from 10,000 shuffles of a 50-card deck, overlaid with black theoretical points and lines for 1 / (e * k!). Bars at 0 and 1 match stand nearly equal near 0.376 and 0.368 right on the flat top segment at 0.368, then drop steeply to 0.181 at 2, 0.057 at 3, 0.015 at 4, and near zero for 5 to 7."
+set.seed(1)
+tibble(matches = replicate(10000, sum(sample.int(50) == 1:50))) |>
+  count(matches, name = "shuffles") |>
+  complete(matches = 0:7, fill = list(shuffles = 0)) |>
+  mutate(
+    sim_prob = shuffles / sum(shuffles),
+    limit_prob = exp(-1) / factorial(matches)
+  ) |>
+  ggplot(aes(x = matches, y = sim_prob)) +
+  geom_col(fill = "steelblue", alpha = 0.7) +
+  geom_line(aes(y = limit_prob)) +
+  geom_point(aes(y = limit_prob), size = 2.5)
+```
+
+###
+
+The flat horizontal segment between `matches = 0` and `matches = 1` (`1 / (e * 0!) = 1 / (e * 1!) = 0.368`) visually explains why no matches (`37.6%`) and a single match (`36.8%`) tie for the modal outcome, while all counts `1` through `7` sum to `62.4%` (`1 - 1/e = 63.2%` in the limit).
+
+### Exercise 12
+
+Polish that `50`-card matching distribution into a publication-ready chart. Keep random seed `1` with `10,000` shuffles across discrete match counts `0` through `7`, format the y-axis as percentages, include a clean top legend distinguishing the simulated bars from the `1 / (e * k!)` asymptotic limit curve, apply a minimal theme, and add a title, a subtitle stating the `62.4%` simulated (`63.2%` limiting) `1+` match share and the `36.8%` tie at `0` and `1`, human-readable axis titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-12
+#| echo: false
+learnr2::question(
+  "Polish that 50-card matching distribution into a publication-ready chart. Keep random seed 1 with 10,000 shuffles across discrete match counts 0 through 7, format the y-axis as percentages, include a clean top legend distinguishing the simulated bars from the 1 / (e * k!) asymptotic limit curve, apply a minimal theme, and add a title, a subtitle stating the 62.4% simulated (63.2% limiting) 1+ match share and the 36.8% tie at 0 and 1, human-readable axis titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: story-proofs-inclusion-exclusion-and-the-matching-problem-12-answer
+#| echo: true
+#| fig-alt: "Bar and line chart of total card matches (0 through 7) across 10,000 simulated shuffles of a 50-card deck in blue bars overlaid with the red 1 / (e * k!) asymptotic limit curve. Zero and one match tie near 36.8% (37.6% and 36.8% simulated), leaving 62.4% of shuffles with at least one match (close to the 63.2% limit), while probabilities fall to 18.1% at 2, 5.7% at 3, 1.5% at 4, and below 0.3% at 5 or more."
+set.seed(1)
+tibble(matches = replicate(10000, sum(sample.int(50) == 1:50))) |>
+  count(matches, name = "shuffles") |>
+  complete(matches = 0:7, fill = list(shuffles = 0)) |>
+  mutate(
+    sim_prob = shuffles / sum(shuffles),
+    limit_prob = exp(-1) / factorial(matches)
+  ) |>
+  ggplot(aes(x = factor(matches), y = sim_prob)) +
+  geom_col(aes(fill = "Simulated (10,000 Shuffles)"), width = 0.65, alpha = 0.85) +
+  geom_line(aes(y = limit_prob, group = 1, color = "Asymptotic Limit (1 / (e * k!))"), linewidth = 0.9) +
+  geom_point(aes(y = limit_prob, color = "Asymptotic Limit (1 / (e * k!))"), size = 2.8) +
+  scale_y_continuous(labels = label_percent()) +
+  scale_fill_manual(name = NULL, values = c("Simulated (10,000 Shuffles)" = "#2b6cb0")) +
+  scale_color_manual(name = NULL, values = c("Asymptotic Limit (1 / (e * k!))" = "#c53030")) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Card Matches in 10,000 Shuffles of a 50-Card Deck",
+    subtitle = "62.4% of shuffles have 1+ match (limit 63.2%), with 0 and 1 match tied near 36.8%",
+    x = "Total Cards Landing in Their Original Position (k)",
+    y = "Share of Shuffles",
+    caption = "Source: 10,000 simulated 50-card shuffles (seed = 1) vs Poisson(1) limit"
+  )
+```
+
+###
+
+Inclusion-exclusion on the complement of `0` matches yields $1 - 1/e \approx 63.2\%$, and conditioning on the $k$ fixed cards shows that exact `k`-match probability equals $\frac{1}{k!}$ times the `(n - k)`-card derangement rate, which converges rapidly to $\frac{1}{e \cdot k!}$.
+
+## Summary
+
+This tutorial covered Chapter 1: Probability and Counting from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how sample spaces and counting rules govern sampling with and without replacement, why birthday coincidences grow quadratically with group size and intensify under uneven seasonal birth rates, and how story proofs and inclusion-exclusion solve Montmort's card-matching problem.
+
+For a deeper statistical treatment of birthday collisions, uneven category weights, and multi-way coincidences, read Persi Diaconis and Frederick Mosteller's classic 1989 paper [*Methods for Studying Coincidences*](https://doi.org/10.1080/01621459.1989.10478847) in the *Journal of the American Statistical Association*, along with the [**stats** birthday coincidence documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/birthday.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/probability-and-counting/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs exact `365`-day birthday curves (`50.7%` at `k = 23` and `97.0%` at `k = 50`) with a `10,000`-shuffle `50`-card matching distribution tracking the $e^{-1}/k!$ limit.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/probability-and-counting/`.
+
+###
+
+Chapter 2 ("Conditional Probability") builds directly on these sample spaces and counting foundations to show how new evidence updates probabilities via conditioning, Bayes' rule, and the law of total probability.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "probability-and-counting")
+```

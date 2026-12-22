@@ -1,0 +1,1305 @@
+---
+title: "Joint Distributions"
+subtitle: "Joint, marginal, and conditional distributions, covariance, Multinomial lumping, Chicken-Egg Poisson splitting, and Bivariate Normal regression."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 7
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 7: Joint Distributions from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how joint, marginal, and conditional distributions capture dependence across multiple random variables, how covariance governs the variance of sums while zero correlation can still hide nonlinear dependence, and why Multinomial lumping, Chicken-Egg Poisson splitting, and Bivariate Normal conditioning simplify multivariate probability.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `joint-distributions`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Joint Distributions"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named joint-distributions. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Joint Distributions\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Studying a random vector $(X, Y)$ requires its *joint distribution* rather than the two separate marginals because marginals discard how $X$ and $Y$ move together on the same outcome. Two pairs of random variables can share identical marginal distributions while ranging from complete independence to deterministic lockstep.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Loading **tidyverse** and **scales** equips you with **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for reshaping joint probability tables and plotting conditional slices alongside exact Multinomial, Poisson, and Normal routines from base R's **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** and **[datasets](https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/00Index.html)** packages.
+
+## Joint, marginal, and conditional distributions, covariance, and the Multinomial
+
+Summing a discrete joint probability mass function $P(X = x, Y = y)$ across one coordinate recovers the *marginal* PMF of the other, whereas dividing a single row or column by its marginal sum yields a *conditional* PMF $P(Y = y \mid X = x) = P(X = x, Y = y) / P(X = x)$. This section examines discrete joint tables, independence tests, zero-correlation traps, covariance of sums, Multinomial lumping and conditioning, and empirical joint structure in Old Faithful geyser eruptions.
+
+### Exercise 1
+
+Consider two discrete counts $X \in \{0, 1, 2\}$ and $Y \in \{0, 1, 2\}$ (such as morning and afternoon server alerts) with joint probabilities `(0.26, 0.10, 0.04)` for `x = 0`, `(0.12, 0.16, 0.12)` for `x = 1`, and `(0.02, 0.04, 0.14)` for `x = 2` across `y = 0, 1, 2`. Add a chunk to `analysis.qmd` that builds this `9`-row joint PMF tibble (`x`, `y`, `joint_prob`), reshapes it with `pivot_wider()` into columns `y_0`, `y_1`, and `y_2`, and adds the row marginal `marginal_p_x`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-1
+#| echo: false
+learnr2::question(
+  "Consider two discrete counts X in {0, 1, 2} and Y in {0, 1, 2} with joint probabilities (0.26, 0.10, 0.04) for x = 0, (0.12, 0.16, 0.12) for x = 1, and (0.02, 0.04, 0.14) for x = 2 across y = 0, 1, 2. Add a chunk to analysis.qmd that builds this 9-row joint PMF tibble (x, y, joint_prob), reshapes it with pivot_wider() into columns y_0, y_1, and y_2, and adds the row marginal marginal_p_x. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-1-answer
+#| echo: true
+tribble(
+  ~x, ~y, ~joint_prob,
+  0L, 0L, 0.26,
+  0L, 1L, 0.10,
+  0L, 2L, 0.04,
+  1L, 0L, 0.12,
+  1L, 1L, 0.16,
+  1L, 2L, 0.12,
+  2L, 0L, 0.02,
+  2L, 1L, 0.04,
+  2L, 2L, 0.14
+) |>
+  pivot_wider(names_from = y, values_from = joint_prob, names_prefix = "y_") |>
+  mutate(marginal_p_x = y_0 + y_1 + y_2)
+```
+
+###
+
+Summing across each row pushes probability mass into the margin (`0.40`, `0.40`, and `0.20`, totaling `1.00`), while summing down the columns gives the marginal PMF of $Y$ (`0.40`, `0.30`, and `0.30`). Diagonal cells `(0, 0)`, `(1, 1)`, and `(2, 2)` hold `0.56` of the total mass, hinting that $X$ and $Y$ tend to rise together.
+
+### Exercise 2
+
+Discrete random variables $X$ and $Y$ are *independent* if and only if $P(X = x, Y = y) = P(X = x) P(Y = y)$ for *every* pair $(x, y)$. Replace the code in that chunk to compute each cell's marginal probabilities `p_x` and `p_y`, the independence product `indep_prob` (`p_x * p_y`), and `gap` (`round(joint_prob - indep_prob, 2)`), printing all `9` rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-2
+#| echo: false
+learnr2::question(
+  "Discrete random variables X and Y are independent if and only if P(X = x, Y = y) = P(X = x) P(Y = y) for every pair (x, y). Replace the code in that chunk to compute each cell's marginal probabilities p_x and p_y, the independence product indep_prob (p_x * p_y), and gap (round(joint_prob - indep_prob, 2)), printing all 9 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-2-answer
+#| echo: true
+tribble(
+  ~x, ~y, ~joint_prob,
+  0L, 0L, 0.26,
+  0L, 1L, 0.10,
+  0L, 2L, 0.04,
+  1L, 0L, 0.12,
+  1L, 1L, 0.16,
+  1L, 2L, 0.12,
+  2L, 0L, 0.02,
+  2L, 1L, 0.04,
+  2L, 2L, 0.14
+) |>
+  mutate(p_x = sum(joint_prob), .by = x) |>
+  mutate(p_y = sum(joint_prob), .by = y) |>
+  mutate(
+    indep_prob = p_x * p_y,
+    gap = round(joint_prob - indep_prob, 2)
+  ) |>
+  print(n = 9)
+```
+
+###
+
+Cell `(1, 2)` happens to satisfy `joint_prob == indep_prob` (`0.12 == 0.40 * 0.30`, `gap = 0`), yet $X$ and $Y$ are strongly dependent because `(0, 0)` carries `+0.10` excess mass (`0.26` vs `0.16`) and `(2, 2)` carries `+0.08` (`0.14` vs `0.06`). Independence is an all-cells property that fails the moment even a single cell deviates from $P(X = x) P(Y = y)$.
+
+### Exercise 3
+
+Conditioning on $X = x$ restricts attention to row $x$ and divides by $P(X = x)$ so the conditional slice sums to `1`. Replace the code in that chunk to compute `cond_prob = joint_prob / sum(joint_prob)` within each `x` and summarize `marginal_p_x`, `p_y0_given_x`, `p_y1_given_x`, `p_y2_given_x`, and the conditional mean `cond_mean_y` ($\sum_y y \, P(Y = y \mid X = x)$) for `x = 0, 1, 2`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-3
+#| echo: false
+learnr2::question(
+  "Conditioning on X = x restricts attention to row x and divides by P(X = x) so the conditional slice sums to 1. Replace the code in that chunk to compute cond_prob = joint_prob / sum(joint_prob) within each x and summarize marginal_p_x, p_y0_given_x, p_y1_given_x, p_y2_given_x, and the conditional mean cond_mean_y for x = 0, 1, 2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-3-answer
+#| echo: true
+tribble(
+  ~x, ~y, ~joint_prob,
+  0L, 0L, 0.26,
+  0L, 1L, 0.10,
+  0L, 2L, 0.04,
+  1L, 0L, 0.12,
+  1L, 1L, 0.16,
+  1L, 2L, 0.12,
+  2L, 0L, 0.02,
+  2L, 1L, 0.04,
+  2L, 2L, 0.14
+) |>
+  mutate(cond_prob = joint_prob / sum(joint_prob), .by = x) |>
+  summarize(
+    marginal_p_x = sum(joint_prob),
+    p_y0_given_x = cond_prob[y == 0],
+    p_y1_given_x = cond_prob[y == 1],
+    p_y2_given_x = cond_prob[y == 2],
+    cond_mean_y = sum(y * cond_prob),
+    .by = x
+  )
+```
+
+###
+
+Observing $X$ shifts the conditional distribution of $Y$ dramatically: `P(Y = 2 | X = 0)` is only `0.10` (`cond_mean_y = 0.45`), whereas `P(Y = 2 | X = 2)` jumps to `0.70` (`cond_mean_y = 1.60`). Averaging those conditional means with marginal weights `0.40 * 0.45 + 0.40 * 1.00 + 0.20 * 1.60` recovers the unconditional mean `E(Y) = 0.90`.
+
+### Exercise 4
+
+Independence always implies $\text{Cov}(X, Y) = 0$, whereas $\text{Cov}(X, Y) = 0$ does *not* imply independence. Replace the code in that chunk to let $X$ be uniform on `{-2, -1, 0, 1, 2}` (`prob = 1/5` each) and $Y = X^2$, summarizing `mean_x`, `mean_y`, `mean_xy`, `cov_xy` (`mean_xy - mean_x * mean_y`), `joint_p_00` ($P(X = 0, Y = 0)$), and `indep_p_00` ($P(X = 0) P(Y = 0)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-4
+#| echo: false
+learnr2::question(
+  "Independence always implies Cov(X, Y) = 0, whereas Cov(X, Y) = 0 does not imply independence. Replace the code in that chunk to let X be uniform on {-2, -1, 0, 1, 2} (prob = 1/5 each) and Y = X^2, summarizing mean_x, mean_y, mean_xy, cov_xy (mean_xy - mean_x * mean_y), joint_p_00 (P(X = 0, Y = 0)), and indep_p_00 (P(X = 0) P(Y = 0)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-4-answer
+#| echo: true
+tibble(x = -2:2, prob = 1 / 5) |>
+  mutate(y = x^2) |>
+  summarize(
+    mean_x = sum(x * prob),
+    mean_y = sum(y * prob),
+    mean_xy = sum(x * y * prob),
+    cov_xy = mean_xy - mean_x * mean_y,
+    joint_p_00 = sum(prob[x == 0 & y == 0]),
+    indep_p_00 = sum(prob[x == 0]) * sum(prob[y == 0])
+  )
+```
+
+###
+
+Even though $Y = X^2$ is completely determined by $X$ (`joint_p_00 = 0.20` vs `indep_p_00 = 0.04`), `cov_xy` is `0` because $E(XY) = E(X^3) = 0$ cancels negative and positive cubes symmetrically. Covariance and correlation measure only *linear* association, so curved symmetric relationships register zero correlation despite total dependence.
+
+### Exercise 5
+
+Return to the `9`-cell joint PMF from Exercise 1 (`(0.26, 0.10, 0.04)`, `(0.12, 0.16, 0.12)`, `(0.02, 0.04, 0.14)`) to verify the variance-of-sums identity $\text{Var}(X + Y) = \text{Var}(X) + \text{Var}(Y) + 2\,\text{Cov}(X, Y)$. Replace the code in that chunk to summarize `mean_x`, `mean_y`, `var_x`, `var_y`, `cov_xy`, `cor_xy` (rounded to `3` decimals), `indep_sum_var` (`var_x + var_y`), `formula_sum_var` (`var_x + var_y + 2 * cov_xy`), and `direct_sum_var` computed directly from $X + Y$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-5
+#| echo: false
+learnr2::question(
+  "Return to the 9-cell joint PMF from Exercise 1 ((0.26, 0.10, 0.04), (0.12, 0.16, 0.12), (0.02, 0.04, 0.14)) to verify the variance-of-sums identity Var(X + Y) = Var(X) + Var(Y) + 2 Cov(X, Y). Replace the code in that chunk to summarize mean_x, mean_y, var_x, var_y, cov_xy, cor_xy (rounded to 3 decimals), indep_sum_var (var_x + var_y), formula_sum_var (var_x + var_y + 2 * cov_xy), and direct_sum_var computed directly from X + Y. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-5-answer
+#| echo: true
+tribble(
+  ~x, ~y, ~joint_prob,
+  0L, 0L, 0.26,
+  0L, 1L, 0.10,
+  0L, 2L, 0.04,
+  1L, 0L, 0.12,
+  1L, 1L, 0.16,
+  1L, 2L, 0.12,
+  2L, 0L, 0.02,
+  2L, 1L, 0.04,
+  2L, 2L, 0.14
+) |>
+  summarize(
+    mean_x = sum(x * joint_prob),
+    mean_y = sum(y * joint_prob),
+    var_x = sum((x - mean_x)^2 * joint_prob),
+    var_y = sum((y - mean_y)^2 * joint_prob),
+    cov_xy = sum((x - mean_x) * (y - mean_y) * joint_prob),
+    cor_xy = round(cov_xy / sqrt(var_x * var_y), 3),
+    indep_sum_var = var_x + var_y,
+    formula_sum_var = var_x + var_y + 2 * cov_xy,
+    direct_sum_var = sum(((x + y) - (mean_x + mean_y))^2 * joint_prob)
+  ) |>
+  print(width = Inf)
+```
+
+###
+
+Adding `var_x` (`0.56`) and `var_y` (`0.69`) alone understates `Var(X + Y)` at `1.25`, whereas adding `2 * cov_xy` (`2 * 0.32 = 0.64`) matches `direct_sum_var` (`1.89`) identically. Positive correlation (`cor_xy = 0.515`) makes high values of $X$ and $Y$ reinforce one another in the sum rather than partially canceling.
+
+### Exercise 6
+
+Negative covariance works in the opposite direction when sampling without replacement. Deal `5` cards from a `52`-card deck containing `4` Aces (`p_ace = 4 / 52`) and write total Aces as $I_1 + \dots + I_5$, where any two indicators have covariance $-p(1-p)/(52 - 1)$. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` hands with `rhyper()` and summarizes `var_single_card`, `cov_two_cards`, `with_repl_var` ($5 p(1-p)$), `exact_hyper_var` ($5 p(1-p)\frac{52-5}{52-1}$), and `sim_hyper_var`, rounded to `4` decimals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-6
+#| echo: false
+learnr2::question(
+  "Deal 5 cards from a 52-card deck containing 4 Aces (p_ace = 4 / 52) and write total Aces as I_1 + ... + I_5, where any two indicators have covariance -p(1 - p) / (52 - 1). Replace the code in that chunk so that with random seed 1, it simulates 20,000 hands with rhyper() and summarizes var_single_card, cov_two_cards, with_repl_var (5 * p * (1 - p)), exact_hyper_var (5 * p * (1 - p) * (52 - 5) / (52 - 1)), and sim_hyper_var, rounded to 4 decimals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-6-answer
+#| echo: true
+set.seed(1)
+tibble(aces = rhyper(20000, m = 4, n = 48, k = 5)) |>
+  summarize(
+    p_ace = 4 / 52,
+    var_single_card = p_ace * (1 - p_ace),
+    cov_two_cards = -p_ace * (1 - p_ace) / (52 - 1),
+    with_repl_var = 5 * p_ace * (1 - p_ace),
+    exact_hyper_var = 5 * p_ace * (1 - p_ace) * (52 - 5) / (52 - 1),
+    sim_hyper_var = var(aces)
+  ) |>
+  select(-p_ace) |>
+  mutate(across(everything(), ~ round(.x, 4))) |>
+  print(width = Inf)
+```
+
+###
+
+Across $\binom{5}{2} = 10$ ordered pairs of indicators (`20` off-diagonal covariance terms), the tiny negative covariance `-0.0014` per pair subtracts `20 * 0.0014 = 0.028` from the Binomial variance `0.355` to land at `exact_hyper_var = 0.327` (`0.326` simulated). Decomposing counts into exchangeable indicators derives the Hypergeometric finite-population factor $\frac{N - n}{N - 1} = \frac{47}{51}$ without a single factorial sum.
+
+### Exercise 7
+
+Now generalize the Binomial to the $\text{Multinomial}(n, \mathbf{p})$ story, where `n = 10` independent items fall into `3` categories with probabilities `p = c(0.50, 0.30, 0.20)`. Replace the code in that chunk to enumerate all triples `(x1, x2, x3)` in `0:10` with `x1 + x2 + x3 == 10`, compute `joint_prob` via `dmultinom()`, sum `joint_prob` within each `x1` into `marginal_prob`, and compare against `exact_binom = dbinom(first(x1), size = 10, prob = 0.50)` and `abs_diff` for `x1` in `0, 2, 5, 8, 10`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-7
+#| echo: false
+learnr2::question(
+  "Now generalize the Binomial to the Multinomial(n, p) story, where n = 10 independent items fall into 3 categories with probabilities p = c(0.50, 0.30, 0.20). Replace the code in that chunk to enumerate all triples (x1, x2, x3) in 0:10 with x1 + x2 + x3 == 10, compute joint_prob via dmultinom(), sum joint_prob within each x1 into marginal_prob, and compare against exact_binom = dbinom(first(x1), size = 10, prob = 0.50) and abs_diff for x1 in 0, 2, 5, 8, 10. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-7-answer
+#| echo: true
+expand_grid(x1 = 0:10, x2 = 0:10, x3 = 0:10) |>
+  filter(x1 + x2 + x3 == 10) |>
+  rowwise() |>
+  mutate(joint_prob = dmultinom(c(x1, x2, x3), size = 10, prob = c(0.50, 0.30, 0.20))) |>
+  ungroup() |>
+  summarize(
+    marginal_prob = sum(joint_prob),
+    exact_binom = dbinom(first(x1), size = 10, prob = 0.50),
+    abs_diff = abs(marginal_prob - exact_binom),
+    .by = x1
+  ) |>
+  filter(x1 %in% c(0, 2, 5, 8, 10))
+```
+
+###
+
+Marginalizing out categories `2` and `3` matches `Bin(10, 0.50)` (`0.246` at `x1 = 5`, `0.0439` at `x1 = 2` and `8`) down to floating-point precision (`abs_diff < 1e-15`). By story, tracking only whether each item lands in category `1` ("success") or not ("failure") reduces $\text{Multinomial}(n, \mathbf{p})$ directly to $\text{Bin}(n, p_1)$.
+
+### Exercise 8
+
+Two further Multinomial properties follow from the same story: *lumping* categories `1` and `2` gives $X_1 + X_2 \sim \text{Bin}(n, p_1 + p_2)$, while competition for the fixed `n` trials makes $\text{Cov}(X_1, X_2) = -n p_1 p_2$. Replace the code in that chunk so that with random seed `1`, it draws `20,000` vectors from `rmultinom(20000, size = 10, prob = c(0.50, 0.30, 0.20))` and compares `lumped_mean_12`, `exact_lumped_mean` (`8`), `lumped_var_12`, `exact_lumped_var` (`1.6`), `sim_cov_12`, `exact_cov_12` (`-1.5`), `sim_cor_12`, and `exact_cor_12`, rounded to `3` decimals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-8
+#| echo: false
+learnr2::question(
+  "Lumping categories 1 and 2 gives X_1 + X_2 ~ Bin(n, p_1 + p_2), while competition for the fixed n trials makes Cov(X_1, X_2) = -n * p_1 * p_2. Replace the code in that chunk so that with random seed 1, it draws 20,000 vectors from rmultinom(20000, size = 10, prob = c(0.50, 0.30, 0.20)) and compares lumped_mean_12, exact_lumped_mean (8), lumped_var_12, exact_lumped_var (1.6), sim_cov_12, exact_cov_12 (-1.5), sim_cor_12, and exact_cor_12, rounded to 3 decimals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-8-answer
+#| echo: true
+set.seed(1)
+rmultinom(20000, size = 10, prob = c(0.50, 0.30, 0.20)) |>
+  t() |>
+  as_tibble(.name_repair = ~ c("x1", "x2", "x3")) |>
+  summarize(
+    lumped_mean_12 = mean(x1 + x2),
+    exact_lumped_mean = 10 * 0.80,
+    lumped_var_12 = var(x1 + x2),
+    exact_lumped_var = 10 * 0.80 * 0.20,
+    sim_cov_12 = cov(x1, x2),
+    exact_cov_12 = -10 * 0.50 * 0.30,
+    sim_cor_12 = cor(x1, x2),
+    exact_cor_12 = -sqrt((0.50 * 0.30) / (0.50 * 0.70))
+  ) |>
+  mutate(across(everything(), ~ round(.x, 3))) |>
+  print(width = Inf)
+```
+
+###
+
+Notice how lumping proves the covariance formula algebra-free: `Var(X1 + X2) = 1.6` (`1.59` simulated) equals `Var(X1) + Var(X2) + 2 Cov(X1, X2) = 2.5 + 2.1 + 2 Cov(X1, X2)`, forcing `Cov(X1, X2) = (1.6 - 4.6) / 2 = -1.5` (`-1.48` simulated, correlation `-0.652` vs `-0.655`). Every extra object landing in category `1` leaves one fewer slot available for category `2`.
+
+### Exercise 9
+
+Test Multinomial *conditioning*: given $X_3 = 4$ out of `n = 10` items landed in category `3`, the remaining `6` items split between categories `1` and `2` as $\text{Bin}(6, p_1 / (p_1 + p_2)) = \text{Bin}(6, 0.625)$. Replace the code in that chunk to filter the exact `n = 10` Multinomial grid (`prob = c(0.50, 0.30, 0.20)`) to `x3 == 4`, normalize `joint_prob` into `cond_prob`, and compare against `exact_cond_binom = dbinom(x1, size = 6, prob = 0.50 / (0.50 + 0.30))` and `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-9
+#| echo: false
+learnr2::question(
+  "Given X_3 = 4 out of n = 10 items landed in category 3, the remaining 6 items split between categories 1 and 2 as Bin(6, p_1 / (p_1 + p_2)) = Bin(6, 0.625). Replace the code in that chunk to filter the exact n = 10 Multinomial grid (prob = c(0.50, 0.30, 0.20)) to x3 == 4, normalize joint_prob into cond_prob, and compare against exact_cond_binom = dbinom(x1, size = 6, prob = 0.50 / (0.50 + 0.30)) and abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-9-answer
+#| echo: true
+expand_grid(x1 = 0:10, x2 = 0:10, x3 = 0:10) |>
+  filter(x1 + x2 + x3 == 10, x3 == 4) |>
+  rowwise() |>
+  mutate(joint_prob = dmultinom(c(x1, x2, x3), size = 10, prob = c(0.50, 0.30, 0.20))) |>
+  ungroup() |>
+  mutate(
+    cond_prob = joint_prob / sum(joint_prob),
+    exact_cond_binom = dbinom(x1, size = 6, prob = 0.50 / (0.50 + 0.30)),
+    abs_diff = abs(cond_prob - exact_cond_binom)
+  ) |>
+  select(x1, x2, cond_prob, exact_cond_binom, abs_diff)
+```
+
+###
+
+Every row from `x1 = 0` (`0.00278`) to the mode `x1 = 4` (`0.322`) and `x1 = 6` (`0.0596`) agrees with `Bin(6, 0.625)` to `1e-16`. Once `4` trials are fixed in category `3`, each remaining non-category-`3` trial independently picks category `1` with conditional probability $0.50 / (0.50 + 0.30) = 0.625$.
+
+### Exercise 10
+
+Move from discrete counts to continuous bivariate observations in `datasets::faithful` (`272` Old Faithful geyser eruptions recording `eruptions` duration in minutes and `waiting` time in minutes until the next eruption). Replace the code in that chunk to split observations into `"Short (< 3 min)"` and `"Long (>= 3 min)"` regimes, summarizing `n`, `mean_eruptions`, `mean_waiting`, `sd_waiting`, and `cor_within`, bound together with an `"Overall (All 272)"` summary row. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: joint-marginal-10
+#| echo: false
+learnr2::question(
+  "Move from discrete counts to continuous bivariate observations in datasets::faithful (272 Old Faithful geyser eruptions recording eruptions duration in minutes and waiting time in minutes until the next eruption). Replace the code in that chunk to split observations into \"Short (< 3 min)\" and \"Long (>= 3 min)\" regimes, summarizing n, mean_eruptions, mean_waiting, sd_waiting, and cor_within, bound together with an \"Overall (All 272)\" summary row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-10-answer
+#| echo: true
+datasets::faithful |>
+  as_tibble() |>
+  mutate(regime = if_else(eruptions < 3.0, "Short (< 3 min)", "Long (>= 3 min)")) |>
+  summarize(
+    n = n(),
+    mean_eruptions = round(mean(eruptions), 2),
+    mean_waiting = round(mean(waiting), 1),
+    sd_waiting = round(sd(waiting), 1),
+    cor_within = round(cor(eruptions, waiting), 3),
+    .by = regime
+  ) |>
+  bind_rows(
+    datasets::faithful |>
+      as_tibble() |>
+      summarize(
+        regime = "Overall (All 272)",
+        n = n(),
+        mean_eruptions = round(mean(eruptions), 2),
+        mean_waiting = round(mean(waiting), 1),
+        sd_waiting = round(sd(waiting), 1),
+        cor_within = round(cor(eruptions, waiting), 3)
+      )
+  )
+```
+
+###
+
+Unconditionally, `waiting` averages `70.9` minutes with a wide `13.6`-minute standard deviation and a `0.901` correlation with `eruptions`, whereas conditioning on regime separates `97` short eruptions (`54.5` min mean wait, `SD = 5.8`) from `175` long eruptions (`80.0` min mean wait, `SD = 6.0`). Within each cluster `cor_within` drops to `0.290` and `0.373`, showing that most of the `0.901` overall correlation comes from jumping between the two joint modes.
+
+### Exercise 11
+
+Make a rough plot of the joint distribution of `eruptions` and `waiting` in `datasets::faithful` before polishing it. Replace the code in that chunk to plot `waiting` against `eruptions` colored by `regime` (`"Short (< 3 min)"` vs `"Long (>= 3 min)"`) with `geom_point()` and `geom_density_2d()` contours. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: joint-marginal-11
+#| echo: false
+learnr2::question(
+  "Make a rough plot of the joint distribution of eruptions and waiting in datasets::faithful before polishing it. Replace the code in that chunk to plot waiting against eruptions colored by regime (\"Short (< 3 min)\" vs \"Long (>= 3 min)\") with geom_point() and geom_density_2d() contours. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-11-answer
+#| echo: true
+#| fig-alt: "Scatter and 2D contour plot of waiting time (43 to 96 minutes) against eruption duration (1.6 to 5.1 minutes) for 272 Old Faithful eruptions colored by Short (< 3 min) and Long (>= 3 min) regimes. Points and contours separate into two distinct diagonal hills centered near (2.0, 54.5) in the lower left and (4.3, 80.0) in the upper right with an almost empty gap around 3 minutes."
+datasets::faithful |>
+  as_tibble() |>
+  mutate(regime = if_else(eruptions < 3.0, "Short (< 3 min)", "Long (>= 3 min)")) |>
+  ggplot(aes(x = eruptions, y = waiting, color = regime)) +
+  geom_point(alpha = 0.7) +
+  geom_density_2d(color = "gray30")
+```
+
+###
+
+Two separate contour hills sit in the lower-left (`eruptions` near `2.0` min, `waiting` near `55` min) and upper-right (`eruptions` near `4.3` min, `waiting` near `80` min) corners while the upper-left and lower-right quadrants sit nearly empty. Projecting onto either axis produces a bimodal marginal, whereas the `2D` joint contours show directly how short eruptions pair with shorter recovery waits.
+
+### Exercise 12
+
+Polish that Old Faithful joint plot into a finished graphic. Keep `geom_density_2d()` contours and colored regime points, add a dashed overall linear trend line and black diamond markers at the two regime conditional centroids `(mean(eruptions), mean(waiting))`, place the legend on top with `theme_minimal()`, and include a title, a subtitle citing `r = 0.901` and the `54.5` min vs `80.0` min conditional mean waits, readable axis labels with units, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: joint-marginal-12
+#| echo: false
+learnr2::question(
+  "Polish that Old Faithful joint plot into a finished graphic. Keep geom_density_2d() contours and colored regime points, add a dashed overall linear trend line and black diamond markers at the two regime conditional centroids (mean(eruptions), mean(waiting)), place the legend on top with theme_minimal(), and include a title, a subtitle citing r = 0.901 and the 54.5 min vs 80.0 min conditional mean waits, readable axis labels with units, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: joint-marginal-12-answer
+#| echo: true
+#| fig-alt: "Scatter and 2D density contour plot of waiting time to next eruption (minutes) against eruption duration (minutes) for 272 Old Faithful observations split into Short (< 3 min) and Long (>= 3 min) regimes, overlaid with a dashed linear trend line and black diamond centroids. The two centroids sit at (2.04, 54.5) and (4.29, 80.0) right along the overall r = 0.901 trend line."
+datasets::faithful |>
+  as_tibble() |>
+  mutate(regime = if_else(eruptions < 3.0, "Short (< 3 min)", "Long (>= 3 min)")) |>
+  ggplot(aes(x = eruptions, y = waiting, color = regime)) +
+  geom_density_2d(color = "gray65", linewidth = 0.4) +
+  geom_point(alpha = 0.75, size = 1.8) +
+  geom_smooth(
+    aes(group = 1),
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    color = "gray25",
+    linetype = "dashed",
+    linewidth = 0.8
+  ) +
+  geom_point(
+    data = ~ summarize(.x, eruptions = mean(eruptions), waiting = mean(waiting), .by = regime),
+    shape = 18,
+    size = 4.5,
+    color = "black",
+    show.legend = FALSE
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Old Faithful Waiting Time by Eruption Duration (n = 272)",
+    subtitle = "Overall correlation is r = 0.901, splitting into 54.5 min (short) vs 80.0 min (long) conditional mean waits",
+    x = "Eruption Duration (minutes)",
+    y = "Waiting Time to Next Eruption (minutes)",
+    color = "Eruption Regime",
+    caption = "Source: Old Faithful Geyser Data (R datasets package, n = 272)"
+  )
+```
+
+###
+
+Conditioning on whether an eruption lasted under or over `3` minutes cuts waiting-time uncertainty in half (from an unconditional `13.6`-minute SD down to `5.8` and `6.0` minutes around the `54.5` and `80.0` minute centroids).
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze joint distributions, covariance, and Multinomial lumping
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: joint-marginal-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze joint distributions, covariance, and Multinomial lumping In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c41e9a2 (HEAD -> main, origin/main) Analyze joint distributions, covariance, and Multinomial lumping
+7f03b18 Initial commit
+```
+
+###
+
+Moving fluently between joint tables, marginal totals, conditional slices, and indicator covariances sets up the two celebrated multivariate stories of Chapter 7: Chicken-Egg Poisson splitting and the Bivariate Normal distribution.
+
+## Chicken-Egg Poisson splitting and Bivariate Normal conditioning
+
+Two landmark results in Chapter 7 turn seemingly coupled variables into tractable models: thinning a random $\text{Pois}(\lambda)$ total into *independent* $\text{Pois}(\lambda p)$ and $\text{Pois}(\lambda(1 - p))$ counts, and building a Bivariate Normal pair whose conditional slices stay Normal with linear conditional means. This section verifies both results analytically and via simulation, showing why imperfect correlation creates regression toward the mean.
+
+### Exercise 1
+
+In the *Chicken-Egg* story, a hen lays $N \sim \text{Pois}(\lambda = 6)$ eggs, and each egg independently hatches with probability $p = 0.40$ into $X$ chicks, leaving $Y = N - X$ unhatched eggs. Start a new chunk in `analysis.qmd` that evaluates `seq_prob = dpois(x + y, lambda = 6) * dbinom(x, size = x + y, prob = 0.40)` and `indep_pois_prob = dpois(x, lambda = 6 * 0.40) * dpois(y, lambda = 6 * 0.60)` across `(x, y)` in `0:25` by `0:25`, summarizing `total_seq_mass`, `total_indep_mass`, `max_abs_diff`, `p_x2_y3_seq`, and `p_x2_y3_indep`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-1
+#| echo: false
+learnr2::question(
+  "In the Chicken-Egg story, a hen lays N ~ Pois(lambda = 6) eggs, and each egg independently hatches with probability p = 0.40 into X chicks, leaving Y = N - X unhatched eggs. Start a new chunk in analysis.qmd that evaluates seq_prob = dpois(x + y, lambda = 6) * dbinom(x, size = x + y, prob = 0.40) and indep_pois_prob = dpois(x, lambda = 6 * 0.40) * dpois(y, lambda = 6 * 0.60) across (x, y) in 0:25 by 0:25, summarizing total_seq_mass, total_indep_mass, max_abs_diff, p_x2_y3_seq, and p_x2_y3_indep. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-1-answer
+#| echo: true
+expand_grid(x = 0:25, y = 0:25) |>
+  mutate(
+    seq_prob = dpois(x + y, lambda = 6) * dbinom(x, size = x + y, prob = 0.40),
+    indep_pois_prob = dpois(x, lambda = 6 * 0.40) * dpois(y, lambda = 6 * 0.60)
+  ) |>
+  summarize(
+    total_seq_mass = sum(seq_prob),
+    total_indep_mass = sum(indep_pois_prob),
+    max_abs_diff = max(abs(seq_prob - indep_pois_prob)),
+    p_x2_y3_seq = seq_prob[x == 2 & y == 3],
+    p_x2_y3_indep = indep_pois_prob[x == 2 & y == 3]
+  ) |>
+  print(width = Inf)
+```
+
+###
+
+Across all `676` grid cells, `seq_prob` and `indep_pois_prob` match to `2.78e-17` (both giving `0.0555` at `x = 2, y = 3`). Algebraically, $\frac{e^{-\lambda}\lambda^{x+y}}{(x+y)!}\frac{(x+y)!}{x!\,y!}p^x(1-p)^y$ cancels $(x+y)!$ and factors straight into $\frac{e^{-\lambda p}(\lambda p)^x}{x!} \cdot \frac{e^{-\lambda(1-p)}(\lambda(1-p))^y}{y!}$.
+
+### Exercise 2
+
+See why randomizing the clutch size $N \sim \text{Pois}(6)$ is essential for independence by contrasting it with a fixed clutch $n = 6$ via simulation. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` clutches under `"Fixed Clutch (n = 6)"` and `20,000` clutches under `"Poisson Clutch (N ~ Pois(6))"` (`prob = 0.40`), summarizing `mean_chicks`, `var_chicks`, `mean_unhatched`, `var_unhatched`, `cov_xy`, and `cor_xy` (rounded to `3` decimals) by `model`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-2
+#| echo: false
+learnr2::question(
+  "See why randomizing the clutch size N ~ Pois(6) is essential for independence by contrasting it with a fixed clutch n = 6 via simulation. Replace the code in that chunk so that with random seed 1, it simulates 20,000 clutches under \"Fixed Clutch (n = 6)\" and 20,000 clutches under \"Poisson Clutch (N ~ Pois(6))\" (prob = 0.40), summarizing mean_chicks, var_chicks, mean_unhatched, var_unhatched, cov_xy, and cor_xy (rounded to 3 decimals) by model. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-2-answer
+#| echo: true
+set.seed(1)
+bind_rows(
+  tibble(
+    model = "Fixed Clutch (n = 6)",
+    n_eggs = 6L,
+    chicks = rbinom(20000, size = 6, prob = 0.40),
+    unhatched = n_eggs - chicks
+  ),
+  tibble(
+    model = "Poisson Clutch (N ~ Pois(6))",
+    n_eggs = rpois(20000, lambda = 6),
+    chicks = rbinom(20000, size = n_eggs, prob = 0.40),
+    unhatched = n_eggs - chicks
+  )
+) |>
+  summarize(
+    mean_chicks = round(mean(chicks), 3),
+    var_chicks = round(var(chicks), 3),
+    mean_unhatched = round(mean(unhatched), 3),
+    var_unhatched = round(var(unhatched), 3),
+    cov_xy = round(cov(chicks, unhatched), 3),
+    cor_xy = round(cor(chicks, unhatched), 3),
+    .by = model
+  ) |>
+  print(width = Inf)
+```
+
+###
+
+With fixed `n = 6`, `chicks` and `unhatched = 6 - chicks` lock into `cor_xy = -1` (`cov_xy = -1.45`), whereas drawing $N \sim \text{Pois}(6)$ drops `cor_xy` to `-0.017` (`cov_xy = -0.049`, noisy `0`) and lifts `var_chicks` and `var_unhatched` to match their Poisson means (`2.45` vs `2.41` and `3.58` vs `3.58`). Under a Poisson total, observing many hatched chicks simultaneously signals a larger underlying clutch $N$, exactly offsetting the fixed-total competition.
+
+### Exercise 3
+
+Verify independence directly on conditional slices of those simulated Chicken-Egg draws: if $X$ and $Y$ are independent, conditioning on `chicks == 0`, `2`, or `5` should leave `unhatched` distributed as $\text{Pois}(3.6)$ every time. Replace the code in that chunk so that with random seed `1` across `20,000` clutches (`N ~ Pois(6)`, `prob = 0.40`), it filters to `chicks %in% c(0, 2, 5)` and reports `n_clutches`, `mean_unhatched`, `var_unhatched` (rounded to `3` decimals), and `exact_pois_mean` (`3.6`), arranged by `chicks`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-3
+#| echo: false
+learnr2::question(
+  "Verify independence directly on conditional slices of those simulated Chicken-Egg draws: if X and Y are independent, conditioning on chicks == 0, 2, or 5 should leave unhatched distributed as Pois(3.6) every time. Replace the code in that chunk so that with random seed 1 across 20,000 clutches (N ~ Pois(6), prob = 0.40), it filters to chicks %in% c(0, 2, 5) and reports n_clutches, mean_unhatched, var_unhatched (rounded to 3 decimals), and exact_pois_mean (3.6), arranged by chicks. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-3-answer
+#| echo: true
+set.seed(1)
+tibble(n_eggs = rpois(20000, lambda = 6)) |>
+  mutate(
+    chicks = rbinom(20000, size = n_eggs, prob = 0.40),
+    unhatched = n_eggs - chicks
+  ) |>
+  filter(chicks %in% c(0, 2, 5)) |>
+  summarize(
+    n_clutches = n(),
+    mean_unhatched = round(mean(unhatched), 3),
+    var_unhatched = round(var(unhatched), 3),
+    exact_pois_mean = 6 * 0.60,
+    .by = chicks
+  ) |>
+  arrange(chicks)
+```
+
+###
+
+Whether `0` chicks hatched (`1,793` clutches), `2` hatched (`5,256` clutches), or `5` hatched (`1,184` clutches), `mean_unhatched` (`3.55`, `3.64`, `3.60`) and `var_unhatched` (`3.53`, `3.69`, `3.58`) stay anchored at `3.6`. Learning $X$ gives zero information whatsoever about $Y$, confirming genuine independence rather than mere zero correlation.
+
+### Exercise 4
+
+Now test the *reverse* direction of Chicken-Egg: if $X \sim \text{Pois}(2.4)$ and $Y \sim \text{Pois}(3.6)$ are generated independently, then $X + Y \sim \text{Pois}(6)$ and $(X \mid X + Y = 8) \sim \text{Bin}(8, 2.4 / 6 = 0.40)$. Replace the code in that chunk so that with random seed `1`, it draws `30,000` independent pairs `(x, y)`, filters to `x + y == 8`, counts `clutches` across `x = 0:8`, and compares `sim_cond_prob` against `exact_binom_prob` and `abs_diff`, rounded to `3` decimals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-4
+#| echo: false
+learnr2::question(
+  "Now test the reverse direction of Chicken-Egg: if X ~ Pois(2.4) and Y ~ Pois(3.6) are generated independently, then X + Y ~ Pois(6) and (X | X + Y = 8) ~ Bin(8, 2.4 / 6 = 0.40). Replace the code in that chunk so that with random seed 1, it draws 30,000 independent pairs (x, y), filters to x + y == 8, counts clutches across x = 0:8, and compares sim_cond_prob against exact_binom_prob and abs_diff, rounded to 3 decimals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-4-answer
+#| echo: true
+set.seed(1)
+tibble(
+  x = rpois(30000, lambda = 2.4),
+  y = rpois(30000, lambda = 3.6)
+) |>
+  filter(x + y == 8) |>
+  count(x, name = "clutches") |>
+  complete(x = 0:8, fill = list(clutches = 0L)) |>
+  mutate(
+    sim_cond_prob = round(clutches / sum(clutches), 3),
+    exact_binom_prob = round(dbinom(x, size = 8, prob = 2.4 / (2.4 + 3.6)), 3),
+    abs_diff = round(abs(sim_cond_prob - exact_binom_prob), 3)
+  ) |>
+  print(n = 9)
+```
+
+###
+
+Conditioning two independent Poisson streams on `x + y == 8` reproduces `Bin(8, 0.40)` across every outcome from `x = 0` (`0.017` vs `0.017`) through the peak at `x = 3` (`0.282` vs `0.279`) to `x = 8` (`0.001` vs `0.001`), with `abs_diff <= 0.007`. Conditioning on a Poisson sum turns independent counts into a Binomial (or Multinomial) allocation of the observed total.
+
+### Exercise 5
+
+Chicken-Egg extends to $k$ categories: if $N \sim \text{Pois}(12)$ website arrivals per minute independently split into `"Mobile"` (`0.50`), `"Desktop"` (`0.35`), and `"Tablet"` (`0.15`), the three counts are independent $\text{Pois}(6)$, $\text{Pois}(4.2)$, and $\text{Pois}(1.8)$ variables. Replace the code in that chunk so that with random seed `1` across `20,000` minutes, it simulates `total_visits = rpois(20000, lambda = 12)`, splits `mobile` with `rbinom(..., prob = 0.50)`, `desktop` from the remainder with `prob = 0.35 / 0.50`, and `tablet` as the rest, summarizing the three means and variances (`2` decimals) and all three pairwise correlations (`3` decimals). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-5
+#| echo: false
+learnr2::question(
+  "If N ~ Pois(12) website arrivals per minute independently split into Mobile (0.50), Desktop (0.35), and Tablet (0.15), the three counts are independent Pois(6), Pois(4.2), and Pois(1.8) variables. Replace the code in that chunk so that with random seed 1 across 20,000 minutes, it simulates total_visits = rpois(20000, lambda = 12), splits mobile with rbinom(..., prob = 0.50), desktop from the remainder with prob = 0.35 / 0.50, and tablet as the rest, summarizing the three means and variances (2 decimals) and all three pairwise correlations (3 decimals). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-5-answer
+#| echo: true
+set.seed(1)
+tibble(total_visits = rpois(20000, lambda = 12)) |>
+  mutate(
+    mobile = rbinom(20000, size = total_visits, prob = 0.50),
+    desktop = rbinom(20000, size = total_visits - mobile, prob = 0.35 / 0.50),
+    tablet = total_visits - mobile - desktop
+  ) |>
+  summarize(
+    mean_mobile = round(mean(mobile), 2),
+    var_mobile = round(var(mobile), 2),
+    mean_desktop = round(mean(desktop), 2),
+    var_desktop = round(var(desktop), 2),
+    mean_tablet = round(mean(tablet), 2),
+    var_tablet = round(var(tablet), 2),
+    cor_mob_desk = round(cor(mobile, desktop), 3),
+    cor_mob_tab = round(cor(mobile, tablet), 3),
+    cor_desk_tab = round(cor(desktop, tablet), 3)
+  ) |>
+  print(width = Inf)
+```
+
+###
+
+Whereas a fixed-$n$ Multinomial creates negative correlations across every pair, multinomial thinning of `Pois(12)` yields means matching variances (`6.02` and `6.10`, `4.22` and `4.28`, `1.80` and `1.81`) and pairwise correlations indistinguishable from zero (`-0.004`, `-0.006`, `0`).
+
+### Exercise 6
+
+Turn now to continuous multivariate probability and construct a standard *Bivariate Normal* pair $(X, Y)$ from independent $Z_1, Z_2 \sim \mathcal{N}(0, 1)$ by setting $X = Z_1$ and $Y = \rho Z_1 + \sqrt{1 - \rho^2} Z_2$. Replace the code in that chunk so that with random seed `1`, it generates `20,000` draws at each target `rho` in `-0.80, -0.40, 0.00, 0.40, 0.80` and summarizes `mean_x`, `sd_x`, `mean_y`, `sd_y`, and `sim_cor`, rounded to `3` decimals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-6
+#| echo: false
+learnr2::question(
+  "Construct a standard Bivariate Normal pair (X, Y) from independent Z_1, Z_2 ~ N(0, 1) by setting X = Z_1 and Y = rho * Z_1 + sqrt(1 - rho^2) * Z_2. Replace the code in that chunk so that with random seed 1, it generates 20,000 draws at each target rho in -0.80, -0.40, 0.00, 0.40, 0.80 and summarizes mean_x, sd_x, mean_y, sd_y, and sim_cor, rounded to 3 decimals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-6-answer
+#| echo: true
+set.seed(1)
+tibble(rho = c(-0.80, -0.40, 0.00, 0.40, 0.80)) |>
+  reframe(
+    z1 = rnorm(20000),
+    z2 = rnorm(20000),
+    x = z1,
+    y = rho * z1 + sqrt(1 - rho^2) * z2,
+    .by = rho
+  ) |>
+  summarize(
+    mean_x = round(mean(x), 3),
+    sd_x = round(sd(x), 3),
+    mean_y = round(mean(y), 3),
+    sd_y = round(sd(y), 3),
+    sim_cor = round(cor(x, y), 3),
+    .by = rho
+  )
+```
+
+###
+
+Weighting $Z_1$ and $Z_2$ by $\rho$ and $\sqrt{1 - \rho^2}$ keeps $\text{Var}(Y) = \rho^2 + (1 - \rho^2) = 1$ (`sd_y` between `0.994` and `1.01`) while matching every target correlation (`-0.802`, `-0.408`, `-0.006`, `0.402`, `0.804`). Decomposing $Y$ into a shared component $\rho X$ plus independent noise $\sqrt{1 - \rho^2} Z_2$ makes every Bivariate Normal calculation transparent.
+
+### Exercise 7
+
+A pair $(X, Y)$ is *Bivariate Normal* if and only if every linear combination $a X + b Y$ is Normal, and inside a jointly Normal vector zero correlation *does* guarantee independence. Replace the code in that chunk so that with random seed `1` and `30,000` standard Bivariate Normal draws at `rho = 0.60`, it forms `sum_xy = x + y` and `diff_xy = x - y` and summarizes `sim_var_sum`, `exact_var_sum` (`2 * (1 + 0.60)`), `sim_var_diff`, `exact_var_diff` (`2 * (1 - 0.60)`), and `cor_sum_diff`, rounded to `3` decimals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-7
+#| echo: false
+learnr2::question(
+  "Inside a jointly Normal vector, zero correlation guarantees independence. Replace the code in that chunk so that with random seed 1 and 30,000 standard Bivariate Normal draws at rho = 0.60, it forms sum_xy = x + y and diff_xy = x - y and summarizes sim_var_sum, exact_var_sum (2 * (1 + 0.60)), sim_var_diff, exact_var_diff (2 * (1 - 0.60)), and cor_sum_diff, rounded to 3 decimals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-7-answer
+#| echo: true
+set.seed(1)
+tibble(
+  z1 = rnorm(30000),
+  z2 = rnorm(30000),
+  x = z1,
+  y = 0.60 * z1 + sqrt(1 - 0.60^2) * z2,
+  sum_xy = x + y,
+  diff_xy = x - y
+) |>
+  summarize(
+    sim_var_sum = round(var(sum_xy), 3),
+    exact_var_sum = 2 * (1 + 0.60),
+    sim_var_diff = round(var(diff_xy), 3),
+    exact_var_diff = 2 * (1 - 0.60),
+    cor_sum_diff = round(cor(sum_xy, diff_xy), 3)
+  ) |>
+  print(width = Inf)
+```
+
+###
+
+Positive correlation stretches `sum_xy` variance to `3.21` (`exact 3.2`) and squeezes `diff_xy` variance to `0.81` (`exact 0.8`), while `cor_sum_diff` sits at `0.002` because $\text{Cov}(X + Y, X - Y) = \text{Var}(X) - \text{Var}(Y) = 1 - 1 = 0$. Because $(X + Y, X - Y)$ is itself Bivariate Normal, zero covariance makes the sum and difference completely independent.
+
+### Exercise 8
+
+Two marginally Normal variables need *not* be Bivariate Normal, and without *joint* Normality zero correlation no longer implies independence. Let $X \sim \mathcal{N}(0, 1)$, draw an independent random sign $S \in \{-1, +1\}$ with probability `0.50` each, and set $Y = S X$. Replace the code in that chunk so that with random seed `1` across `30,000` draws, it summarizes `sd_x`, `sd_y`, `cor_xy`, `share_sum_zero` (`mean(x + y == 0)`), `joint_both_small` (`mean(abs(x) < 0.5 & abs(y) < 0.5)`), and `indep_both_small` (`mean(abs(x) < 0.5) * mean(abs(y) < 0.5)`), rounded to `3` decimals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-8
+#| echo: false
+learnr2::question(
+  "Let X ~ N(0, 1), draw an independent random sign S in {-1, +1} with probability 0.50 each, and set Y = S * X. Replace the code in that chunk so that with random seed 1 across 30,000 draws, it summarizes sd_x, sd_y, cor_xy, share_sum_zero (mean(x + y == 0)), joint_both_small (mean(abs(x) < 0.5 & abs(y) < 0.5)), and indep_both_small (mean(abs(x) < 0.5) * mean(abs(y) < 0.5)), rounded to 3 decimals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-8-answer
+#| echo: true
+set.seed(1)
+tibble(
+  x = rnorm(30000),
+  sign_flip = sample(c(-1L, 1L), size = 30000, replace = TRUE),
+  y = sign_flip * x
+) |>
+  summarize(
+    sd_x = round(sd(x), 3),
+    sd_y = round(sd(y), 3),
+    cor_xy = round(cor(x, y), 3),
+    share_sum_zero = round(mean(x + y == 0), 3),
+    joint_both_small = round(mean(abs(x) < 0.5 & abs(y) < 0.5), 3),
+    indep_both_small = round(mean(abs(x) < 0.5) * mean(abs(y) < 0.5), 3)
+  ) |>
+  print(width = Inf)
+```
+
+###
+
+By symmetry $Y$ is marginally $\mathcal{N}(0, 1)$ (`sd_y = 1.00`) and uncorrelated with $X$ (`cor_xy = -0.001`), yet `x + y` equals `0` nearly half the time (`0.497`, proving $X + Y$ is not Normal) and $|Y| = |X|$ forces `joint_both_small = 0.382` vs `0.146` under independence. Uncorrelated Normals are guaranteed independent only when $(X, Y)$ is *jointly* Bivariate Normal.
+
+### Exercise 9
+
+Return to a genuine standard Bivariate Normal $Y = \rho X + \sqrt{1 - \rho^2} Z_2$ at $\rho = 0.70$, which shows immediately that $(Y \mid X = x) \sim \mathcal{N}(\rho x, 1 - \rho^2)$. Replace the code in that chunk so that with random seed `1` across `30,000` draws (`rho = 0.70`), it slices windows `abs(x - x0) < 0.12` around `x0 = round(x)` for `x0` in `-2:2` and compares `n_in_slice`, `sim_cond_mean`, `exact_cond_mean` (`0.70 * x0`), `sim_cond_var`, and `exact_cond_var` (`1 - 0.70^2 = 0.51`), arranged by `x0`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-9
+#| echo: false
+learnr2::question(
+  "For a standard Bivariate Normal Y = rho * X + sqrt(1 - rho^2) * Z_2 at rho = 0.70, (Y | X = x) ~ N(rho * x, 1 - rho^2). Replace the code in that chunk so that with random seed 1 across 30,000 draws (rho = 0.70), it slices windows abs(x - x0) < 0.12 around x0 = round(x) for x0 in -2:2 and compares n_in_slice, sim_cond_mean, exact_cond_mean (0.70 * x0), sim_cond_var, and exact_cond_var (1 - 0.70^2 = 0.51), arranged by x0. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-9-answer
+#| echo: true
+set.seed(1)
+tibble(
+  z1 = rnorm(30000),
+  z2 = rnorm(30000),
+  x = z1,
+  y = 0.70 * z1 + sqrt(1 - 0.70^2) * z2,
+  x0 = round(x)
+) |>
+  filter(x0 %in% -2:2, abs(x - x0) < 0.12) |>
+  summarize(
+    n_in_slice = n(),
+    sim_cond_mean = round(mean(y), 3),
+    exact_cond_mean = 0.70 * first(x0),
+    sim_cond_var = round(var(y), 3),
+    exact_cond_var = 1 - 0.70^2,
+    .by = x0
+  ) |>
+  arrange(x0)
+```
+
+###
+
+Across all five slices, `sim_cond_mean` (`-1.37`, `-0.707`, `-0.030`, `0.711`, `1.42`) tracks `0.70 * x0` (`-1.4` to `1.4`) while `sim_cond_var` stays constant near `0.51` (`0.481` to `0.518`). Conditioning on $X$ removes a fraction $\rho^2 = 0.49$ of the variance of $Y$ regardless of whether $X$ landed near `0` or out in the tails at `±2`.
+
+### Exercise 10
+
+See how $E(Y \mid X = x) = \mu_Y + \rho \frac{\sigma_Y}{\sigma_X}(x - \mu_X)$ produces *regression toward the mean* on real exam scales. Suppose Midterm $X$ and Final $Y$ are Bivariate Normal, both with mean `75` and SD `10`, and correlation `rho = 0.60`. Replace the code in that chunk with an analytical table for `midterm = c(55, 65, 75, 85, 95)` reporting `z_midterm`, `expected_final`, `cond_sd` ($10\sqrt{1 - 0.60^2}$), and `prob_final_lower` (`round(pnorm(midterm, mean = expected_final, sd = cond_sd), 3)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: chicken-egg-bvn-10
+#| echo: false
+learnr2::question(
+  "Suppose Midterm X and Final Y are Bivariate Normal, both with mean 75 and SD 10, and correlation rho = 0.60. Replace the code in that chunk with an analytical table for midterm = c(55, 65, 75, 85, 95) reporting z_midterm, expected_final, cond_sd (10 * sqrt(1 - 0.60^2)), and prob_final_lower (round(pnorm(midterm, mean = expected_final, sd = cond_sd), 3)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-10-answer
+#| echo: true
+tibble(midterm = c(55, 65, 75, 85, 95)) |>
+  mutate(
+    z_midterm = (midterm - 75) / 10,
+    expected_final = 75 + 0.60 * (midterm - 75),
+    cond_sd = 10 * sqrt(1 - 0.60^2),
+    prob_final_lower = round(pnorm(midterm, mean = expected_final, sd = cond_sd), 3)
+  )
+```
+
+###
+
+Students who score `95` (`+2` SD) average `87` (`+1.2` SD, `cond_sd = 8`) on the Final, so `84.1%` of them score lower than `95` while `84.1%` (`1 - 0.159`) of `55`-scorers improve (`expected_final = 63`). Mistaking this purely statistical shrinkage ($|\rho| < 1$) for real causal effects—thinking praise hurt the `95`-scorers or reprimands helped the `55`-scorers—is the classic *regression fallacy*.
+
+### Exercise 11
+
+Build a rough scatter plot of Bivariate Normal regression toward the mean before polishing the final graphic. Replace the code in that chunk so that with random seed `1`, it simulates `3,000` standard Bivariate Normal pairs `(x, y)` with `rho = 0.65` and plots translucent points overlaid with `"Equal Z-Score (y = x)"` (dashed, slope `1`) and `"Conditional Mean (y = 0.65x)"` (solid, slope `0.65`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: chicken-egg-bvn-11
+#| echo: false
+learnr2::question(
+  "Build a rough scatter plot of Bivariate Normal regression toward the mean before polishing the final graphic. Replace the code in that chunk so that with random seed 1, it simulates 3,000 standard Bivariate Normal pairs (x, y) with rho = 0.65 and plots translucent points overlaid with \"Equal Z-Score (y = x)\" (dashed, slope 1) and \"Conditional Mean (y = 0.65x)\" (solid, slope 0.65). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-11-answer
+#| echo: true
+#| fig-alt: "Scatter plot of 3,000 simulated standard Bivariate Normal pairs (x, y) with correlation rho = 0.65 forming a tilted elliptical cloud between -3.5 and 3.5, overlaid with a steeper dashed y = x line and a flatter solid y = 0.65x conditional mean line. Vertical slices near x = 2 center around y = 1.3 along the solid line well below y = 2."
+set.seed(1)
+tibble(
+  z1 = rnorm(3000),
+  z2 = rnorm(3000),
+  x = z1,
+  y = 0.65 * z1 + sqrt(1 - 0.65^2) * z2
+) |>
+  ggplot(aes(x = x, y = y)) +
+  geom_point(alpha = 0.25) +
+  geom_abline(aes(slope = 1, intercept = 0, color = "Equal Z-Score (y = x)"), linetype = "dashed") +
+  geom_abline(aes(slope = 0.65, intercept = 0, color = "Conditional Mean (y = 0.65x)"))
+```
+
+###
+
+Although the elliptical point cloud tilts symmetrically around `y = x` (because $\text{SD}(X) = \text{SD}(Y) = 1$), the center of any *vertical slice* at fixed `x` sits along the flatter `y = 0.65x` line because the upper half of a tilted ellipse lies slightly to the left of `x` and the lower half lies to the right.
+
+### Exercise 12
+
+Polish that `3,000`-draw Bivariate Normal figure (`rho = 0.65`, random seed `1`) into a publication-ready graphic. Add `geom_density_2d()` elliptical contours, plot empirical slice mean points across `x_slice` in `-2:2` (`abs(x - x_slice) < 0.20`) along `"Conditional Mean E(Y | X = x) = 0.65x"` versus `"Equal Z-Score (y = x)"`, enforce equal aspect ratio (`coord_equal(xlim = c(-3.5, 3.5), ylim = c(-3.5, 3.5))`), use `theme_minimal()` with a top legend, and add a title, a subtitle citing `rho = 0.65` (`E(Y | X = 2) = 1.30`, conditional SD `0.76`), readable axis titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: chicken-egg-bvn-12
+#| echo: false
+learnr2::question(
+  "Polish that 3,000-draw Bivariate Normal figure (rho = 0.65, random seed 1) into a publication-ready graphic. Add geom_density_2d() elliptical contours, plot empirical slice mean points across x_slice in -2:2 (abs(x - x_slice) < 0.20) along \"Conditional Mean E(Y | X = x) = 0.65x\" versus \"Equal Z-Score (y = x)\", enforce equal aspect ratio (coord_equal(xlim = c(-3.5, 3.5), ylim = c(-3.5, 3.5))), use theme_minimal() with a top legend, and add a title, a subtitle citing rho = 0.65 (E(Y | X = 2) = 1.30, conditional SD 0.76), readable axis titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: chicken-egg-bvn-12-answer
+#| echo: true
+#| fig-alt: "Scatter and elliptical 2D contour plot of 3,000 simulated standard Bivariate Normal draws (rho = 0.65) on equal -3.5 to 3.5 axes comparing a dashed gray y = x line with a solid red E(Y | X = x) = 0.65x regression line and five red empirical slice means at X = -2, -1, 0, 1, and 2. All five empirical slice means (-1.31, -0.61, -0.04, 0.66, 1.24) fall directly on the flatter 0.65x line rather than the 45-degree diagonal."
+set.seed(1)
+tibble(
+  z1 = rnorm(3000),
+  z2 = rnorm(3000),
+  x = z1,
+  y = 0.65 * z1 + sqrt(1 - 0.65^2) * z2
+) |>
+  ggplot(aes(x = x, y = y)) +
+  geom_point(alpha = 0.20, size = 1.2, color = "steelblue4") +
+  geom_density_2d(color = "gray45", linewidth = 0.45) +
+  geom_abline(
+    aes(
+      slope = 1,
+      intercept = 0,
+      color = "Equal Z-Score (y = x)",
+      linetype = "Equal Z-Score (y = x)"
+    ),
+    linewidth = 0.9
+  ) +
+  geom_abline(
+    aes(
+      slope = 0.65,
+      intercept = 0,
+      color = "Conditional Mean E(Y | X = x) = 0.65x",
+      linetype = "Conditional Mean E(Y | X = x) = 0.65x"
+    ),
+    linewidth = 1.0
+  ) +
+  geom_point(
+    data = ~ mutate(.x, x_slice = round(x)) |>
+      filter(x_slice %in% -2:2, abs(x - x_slice) < 0.20) |>
+      summarize(x = first(x_slice), y = mean(y), .by = x_slice),
+    size = 3.0,
+    color = "#c53030"
+  ) +
+  scale_color_manual(
+    name = NULL,
+    values = c(
+      "Equal Z-Score (y = x)" = "gray30",
+      "Conditional Mean E(Y | X = x) = 0.65x" = "#c53030"
+    )
+  ) +
+  scale_linetype_manual(
+    name = NULL,
+    values = c(
+      "Equal Z-Score (y = x)" = "dashed",
+      "Conditional Mean E(Y | X = x) = 0.65x" = "solid"
+    )
+  ) +
+  coord_equal(xlim = c(-3.5, 3.5), ylim = c(-3.5, 3.5)) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Bivariate Normal Contours and Regression Toward the Mean",
+    subtitle = "At rho = 0.65 (sample r = 0.671), E(Y | X = 2) shrinks to 1.30 with conditional SD 0.76",
+    x = "Standardized First Coordinate (X)",
+    y = "Standardized Second Coordinate (Y)",
+    caption = "Source: 3,000 simulated standard Bivariate Normal draws (rho = 0.65, seed = 1)"
+  )
+```
+
+###
+
+All five empirical slice averages (`-1.31`, `-0.61`, `-0.04`, `0.66`, and `1.24` across `X = -2` to `2`) fall right along the `y = 0.65x` line, while swapping the roles of $X$ and $Y$ symmetrically shrinks $E(X \mid Y = y) = 0.65y$ toward `0` along horizontal slices.
+
+## Summary
+
+This tutorial covered Chapter 7: Joint Distributions from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how joint, marginal, and conditional distributions capture dependence across multiple random variables, how covariance governs the variance of sums while zero correlation can still hide nonlinear dependence, and why Multinomial lumping, Chicken-Egg Poisson splitting, and Bivariate Normal conditioning simplify multivariate probability.
+
+For the historical origin of regression toward the mean in bivariate heredity data, read Francis Galton's 1886 paper [*Regression Towards Mediocrity in Hereditary Stature*](https://doi.org/10.2307/2841583) in the *Journal of the Anthropological Institute*, along with the [**stats** Multinomial distribution documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Multinom.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/joint-distributions/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs empirical bimodal conditioning on `272` Old Faithful geyser eruptions (`54.5` vs `80.0` minute conditional mean waits) with Chicken-Egg Poisson thinning and Bivariate Normal regression contours (`E(Y | X = 2) = 1.30` at `rho = 0.65`).
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/joint-distributions/`.
+
+###
+
+Chapter 8 ("Transformations") builds on joint distributions to derive the exact density of functions of multiple random variables via Jacobians, convolutions, Beta-Gamma bridges, and order statistics.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "joint-distributions")
+```

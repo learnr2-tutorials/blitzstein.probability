@@ -1,0 +1,1278 @@
+---
+title: "Conditional Probability"
+subtitle: "Bayes' rule, the base-rate fallacy, sequential diagnostic updating, the generalized Monty Hall problem, and Simpson's paradox."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 2
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 2: Conditional Probability from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how conditioning updates probabilities on restricted sample spaces, why Bayes' rule and natural frequencies expose the base-rate fallacy before sequential re-testing restores certainty, and how conditioning on the first step resolves both the generalized Monty Hall problem and Simpson's paradox.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `conditional-probability`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Conditional Probability"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named conditional-probability. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Conditional Probability\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Conditioning updates beliefs whenever new evidence arrives by restricting the sample space to outcomes compatible with observed event $B$ and renormalizing their weights via $P(A \mid B) = P(A \cap B) / P(B)$ whenever $P(B) > 0$. In the pebble metaphor, every outcome outside $B$ is swept off the table and the remaining pebbles inside $B$ are rescaled so their total mass equals `1`.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Conditional probabilities satisfy every probability axiom on their own—$P(\emptyset \mid B) = 0$, $P(S \mid B) = 1$, and disjoint unions add—because $P(\cdot \mid B)$ is a genuine probability measure on the reduced sample space $B$. That single fact lets us apply Bayes' rule and the law of total probability inside an already-conditioned world just as cleanly as in an unconditional one.
+
+### Exercise 3
+
+In the R Terminal, run `?sample`. CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?sample. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     'sample' takes a sample of the specified size from the elements of
+     'x' using either with or without replacement.
+
+Usage:
+
+     sample(x, size, replace = FALSE, prob = NULL)
+
+Arguments:
+
+       x: either a vector of one or more elements from which to choose,
+          or a positive integer.  See 'Details.'
+
+    size: a non-negative integer giving the number of items to choose.
+
+ replace: should sampling be with replacement?
+
+    prob: a vector of probability weights for obtaining the elements of
+          the vector being sampled.
+```
+
+###
+
+Passing probability weights via `prob` lets R draw unequal-chance events directly, and the `Details` section highlights a famous trap in conditional simulations: when `x` is a single number like `3`, `sample(3, 1)` draws uniformly from `1:3` instead of returning `3`. Guarding single-door cases explicitly prevents subtle bugs when simulating hosts or contestants whose remaining choice set shrinks to one door.
+
+## Bayes' rule, rare conditions, and sequential updating
+
+Why does a medical test with `99%` sensitivity and `99%` specificity leave a positively tested patient with under a `10%` chance of actually having a rare `0.1%`-prevalence condition? This section applies the law of total probability, natural frequencies, odds-form Bayes' rule, and `20,000`-person simulations to explain the base-rate fallacy and show how independent repeat testing updates posterior probability past `90%`.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that creates and prints a one-row table for a diagnostic test on a condition $D$ with prior `prevalence` `0.001` (`0.1%`), `sensitivity` $P(T^+ \mid D) = 0.99$, and `specificity` $P(T^- \mid D^c) = 0.99$, computing the overall positive rate `prob_pos` $P(T^+)$ and the exact conditional probability `posterior_pos` $P(D \mid T^+)$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that creates and prints a one-row table for a diagnostic test on a condition D with prior prevalence 0.001 (0.1%), sensitivity P(T+ | D) = 0.99, and specificity P(T- | D^c) = 0.99, computing the overall positive rate prob_pos P(T+) and the exact conditional probability posterior_pos P(D | T+). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-1-answer
+#| echo: true
+tibble(
+  prevalence = 0.001,
+  sensitivity = 0.99,
+  specificity = 0.99
+) |>
+  mutate(
+    prob_pos = prevalence * sensitivity + (1 - prevalence) * (1 - specificity),
+    posterior_pos = (prevalence * sensitivity) / prob_pos
+  )
+```
+
+###
+
+Confusing $P(T^+ \mid D) = 0.99$ with $P(D \mid T^+) = 0.0902$ is the *base-rate fallacy* (or *prosecutor's fallacy* in courtroom testimony). By the law of total probability, $P(T^+) = 0.001(0.99) + 0.999(0.01) = 0.0110$, so false positives from the `99.9%` healthy majority (`0.00999`) outnumber true positives (`0.00099`) roughly ten to one and hold the posterior down at `9.02%`.
+
+### Exercise 2
+
+Make that ten-to-one imbalance concrete using natural frequencies for a population of `100,000` screened individuals. Replace the code in that chunk with a four-row table listing every combination of `condition` (`"Present"` or `"Absent"`) and `test_result` (`"Positive"` or `"Negative"`), the `expected_count` out of `100,000` people under `0.1%` prevalence and `99%` sensitivity and specificity, and `cohort_share`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-2
+#| echo: false
+learnr2::question(
+  "Make that ten-to-one imbalance concrete using natural frequencies for a population of 100,000 screened individuals. Replace the code in that chunk with a four-row table listing every combination of condition (\"Present\" or \"Absent\") and test_result (\"Positive\" or \"Negative\"), the expected_count out of 100,000 people under 0.1% prevalence and 99% sensitivity and specificity, and cohort_share. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-2-answer
+#| echo: true
+tibble(
+  condition = c("Present", "Present", "Absent", "Absent"),
+  test_result = c("Positive", "Negative", "Positive", "Negative"),
+  expected_count = c(
+    100000 * 0.001 * 0.99,
+    100000 * 0.001 * 0.01,
+    100000 * 0.999 * 0.01,
+    100000 * 0.999 * 0.99
+  )
+) |>
+  mutate(cohort_share = expected_count / sum(expected_count))
+```
+
+###
+
+Out of `100,000` people, only `100` have the condition (`99` testing positive and `1` missed), while `1%` of the `99,900` healthy people produces `999` false positives. Among all `99 + 999 = 1,098` positive results, just `99 / 1,098 = 9.02%` truly have the condition, whereas among `98,902` negative results, `98,901 / 98,902 = 99.999%` are genuinely condition-free.
+
+### Exercise 3
+
+Express Bayes' rule in *odds form* so the contribution of the prior separates cleanly from the strength of the test. Replace the code in that chunk with a table across four prior `prevalence` values (`0.001`, `0.01`, `0.05`, and `0.20`) for a `99%` sensitive and `99%` specific test, showing `prior_odds` ($P(D) / P(D^c)$), positive `likelihood_ratio` ($P(T^+ \mid D) / P(T^+ \mid D^c)$), `posterior_odds`, and `posterior_prob`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-3
+#| echo: false
+learnr2::question(
+  "Express Bayes' rule in odds form so the contribution of the prior separates cleanly from the strength of the test. Replace the code in that chunk with a table across four prior prevalence values (0.001, 0.01, 0.05, and 0.20) for a 99% sensitive and 99% specific test, showing prior_odds (P(D) / P(D^c)), positive likelihood_ratio (P(T+ | D) / P(T+ | D^c)), posterior_odds, and posterior_prob. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-3-answer
+#| echo: true
+tibble(prevalence = c(0.001, 0.01, 0.05, 0.20)) |>
+  mutate(
+    prior_odds = prevalence / (1 - prevalence),
+    likelihood_ratio = 0.99 / (1 - 0.99),
+    posterior_odds = prior_odds * likelihood_ratio,
+    posterior_prob = posterior_odds / (1 + posterior_odds)
+  )
+```
+
+###
+
+Odds form turns Bayes' rule into a single multiplication, $\text{Posterior Odds} = \text{Prior Odds} \times \text{Likelihood Ratio}$, where a `99%` sensitive and `99%` specific test always multiplies the odds by `0.99 / 0.01 = 99`. Starting at `1%` prevalence (`prior_odds` $= 1/99$), that `99`-fold boost produces exact `1.000` even odds (`50.0%` posterior probability), whereas `0.1%` prevalence starts at `1/999` odds and reaches only `99/999 = 0.0991` odds (`9.02%`).
+
+### Exercise 4
+
+Track how sequential conditionally independent positive tests update belief from `0.1%` baseline prevalence. Replace the code in that chunk with a four-row table for `positive_tests` equal to `0`, `1`, `2`, and `3` (assuming each test has `99%` sensitivity and `99%` specificity, conditionally independent given $D$ and given $D^c$), displaying `positive_tests`, `posterior_odds`, and `posterior_prob`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-4
+#| echo: false
+learnr2::question(
+  "Track how sequential conditionally independent positive tests update belief from 0.1% baseline prevalence. Replace the code in that chunk with a four-row table for positive_tests equal to 0, 1, 2, and 3 (assuming each test has 99% sensitivity and 99% specificity, conditionally independent given D and given D^c), displaying positive_tests, posterior_odds, and posterior_prob. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-4-answer
+#| echo: true
+tibble(positive_tests = 0:3) |>
+  mutate(
+    posterior_odds = (0.001 / 0.999) * (0.99 / 0.01)^positive_tests,
+    posterior_prob = posterior_odds / (1 + posterior_odds)
+  )
+```
+
+###
+
+Bayesian updating is coherent: treating the `9.02%` posterior after one positive test (`0.0991` odds) as the new prior before the second test multiplies the odds by `99` a second time to `9.81`, lifting $P(D \mid T_1^+, T_2^+)$ to `90.8%` (`0.908`) and then to `99.9%` (`0.999`) after a third positive test.
+
+### Exercise 5
+
+Check whether two tests that are conditionally independent given disease status ($T_1 \perp\!\!\!\perp T_2 \mid D$ and $T_1 \perp\!\!\!\perp T_2 \mid D^c$) are also *unconditionally* independent across the population. Replace the code in that chunk with a one-row table at `0.1%` prevalence and `99%` sensitivity and specificity showing `prob_t1_pos` $P(T_1^+)$, `prob_both_pos` $P(T_1^+ \cap T_2^+)$, `product_marginals` $P(T_1^+)P(T_2^+)$, and `prob_t2_given_t1` $P(T_2^+ \mid T_1^+)$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-5
+#| echo: false
+learnr2::question(
+  "Check whether two tests that are conditionally independent given disease status (T_1 independent of T_2 given D and given D^c) are also unconditionally independent across the population. Replace the code in that chunk with a one-row table at 0.1% prevalence and 99% sensitivity and specificity showing prob_t1_pos P(T_1+), prob_both_pos P(T_1+ and T_2+), product_marginals P(T_1+)P(T_2+), and prob_t2_given_t1 P(T_2+ | T_1+). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-5-answer
+#| echo: true
+tibble(
+  prob_t1_pos = 0.001 * 0.99 + 0.999 * 0.01,
+  prob_both_pos = 0.001 * 0.99^2 + 0.999 * 0.01^2
+) |>
+  mutate(
+    product_marginals = prob_t1_pos^2,
+    prob_t2_given_t1 = prob_both_pos / prob_t1_pos
+  )
+```
+
+###
+
+Conditional independence does not imply unconditional independence: $P(T_1^+ \cap T_2^+) = 0.00108$ is nearly nine times larger than $P(T_1^+)P(T_2^+) = 0.000121$. Observing $T_1^+$ raises the probability that the patient actually has the condition from `0.1%` to `9.02%`, which in turn jumps the probability of a positive second test $P(T_2^+ \mid T_1^+)$ from `1.10%` to `9.84%`.
+
+### Exercise 6
+
+Verify sequential updating empirically by simulating `20,000` screened individuals. Replace the code in that chunk so that, with random seed `1`, it simulates `20,000` people where each person has the condition with probability `0.001` (`has_condition`) and receives two conditionally independent tests (`test_1` and `test_2`, each positive with probability `0.99` when `has_condition` is true and `0.01` when false), then prints the count table across all observed `(has_condition, test_1, test_2)` combinations. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-6
+#| echo: false
+learnr2::question(
+  "Verify sequential updating empirically by simulating 20,000 screened individuals. Replace the code in that chunk so that, with random seed 1, it simulates 20,000 people where each person has the condition with probability 0.001 (has_condition) and receives two conditionally independent tests (test_1 and test_2, each positive with probability 0.99 when has_condition is true and 0.01 when false), then prints the count table across all observed (has_condition, test_1, test_2) combinations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-6-answer
+#| echo: true
+set.seed(1)
+
+tibble(has_condition = runif(20000) < 0.001) |>
+  mutate(
+    prob_pos = if_else(has_condition, 0.99, 0.01),
+    test_1 = runif(n()) < prob_pos,
+    test_2 = runif(n()) < prob_pos
+  ) |>
+  count(has_condition, test_1, test_2)
+```
+
+###
+
+In this `20,000`-person cohort, `21` individuals have the condition and all `21` test positive on both screens, while `181 + 2 = 183` healthy people test false-positive on `test_1`. Only `2` of those `183` initial false positives also test false-positive on the independent second assay (`19,979 * 0.01^2 ≈ 2.0` expected), clearing away nearly the entire false-positive pool.
+
+### Exercise 7
+
+Compare the simulated empirical posteriors from that `20,000`-person cohort directly against the exact Bayes' rule values after one and two positive tests. Replace the code in that chunk so that, using the same `20,000`-person simulation with random seed `1`, it prints a two-row comparison table for `"After 1 Positive Test"` (`test_1` true) and `"After 2 Positive Tests"` (both `test_1` and `test_2` true) with `positive_cases`, `true_positives`, `simulated_posterior`, and `exact_posterior`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-7
+#| echo: false
+learnr2::question(
+  "Compare the simulated empirical posteriors from that 20,000-person cohort directly against the exact Bayes' rule values after one and two positive tests. Replace the code in that chunk so that, using the same 20,000-person simulation with random seed 1, it prints a two-row comparison table for \"After 1 Positive Test\" (test_1 true) and \"After 2 Positive Tests\" (both test_1 and test_2 true) with positive_cases, true_positives, simulated_posterior, and exact_posterior. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-7-answer
+#| echo: true
+set.seed(1)
+
+sim_screen <- tibble(has_condition = runif(20000) < 0.001) |>
+  mutate(
+    prob_pos = if_else(has_condition, 0.99, 0.01),
+    test_1 = runif(n()) < prob_pos,
+    test_2 = runif(n()) < prob_pos
+  )
+
+bind_rows(
+  sim_screen |>
+    filter(test_1) |>
+    summarize(
+      stage = "After 1 Positive Test",
+      positive_cases = n(),
+      true_positives = sum(has_condition),
+      simulated_posterior = mean(has_condition),
+      exact_posterior = (0.001 * 0.99) / (0.001 * 0.99 + 0.999 * 0.01)
+    ),
+  sim_screen |>
+    filter(test_1, test_2) |>
+    summarize(
+      stage = "After 2 Positive Tests",
+      positive_cases = n(),
+      true_positives = sum(has_condition),
+      simulated_posterior = mean(has_condition),
+      exact_posterior = (0.001 * 0.99^2) / (0.001 * 0.99^2 + 0.999 * 0.01^2)
+    )
+)
+```
+
+###
+
+Empirical simulation matches exact theory closely: one positive screen yields `21 / 204 = 10.3%` (`0.103` vs `0.0902` exact), while requiring a second independent positive screen narrows the `204` candidates to `23` and lifts the posterior past `90%` to `21 / 23 = 91.3%` (`0.913` vs `0.908` exact).
+
+### Exercise 8
+
+Examine what goes wrong in practice when a confirmatory re-test is *not* conditionally independent given $D^c$—for example, when re-running the exact same antibody assay on a healthy patient whose blood carries a cross-reactive protein gives a `50%` repeat false-positive chance $P(T_2^+ \mid T_1^+, D^c) = 0.50$ instead of `0.01`. Replace the code in that chunk with a two-row table comparing `"Conditionally Independent"` (`repeat_fp_prob = 0.01`) against `"Cross-Reactive Repeat"` (`repeat_fp_prob = 0.50`) at `0.1%` prevalence and `99%` sensitivity, computing `prob_two_pos` and `posterior_two_pos`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-8
+#| echo: false
+learnr2::question(
+  "Examine what goes wrong in practice when a confirmatory re-test is not conditionally independent given D^c—for example, when re-running the exact same antibody assay on a healthy patient whose blood carries a cross-reactive protein gives a 50% repeat false-positive chance P(T_2+ | T_1+, D^c) = 0.50 instead of 0.01. Replace the code in that chunk with a two-row table comparing \"Conditionally Independent\" (repeat_fp_prob = 0.01) against \"Cross-Reactive Repeat\" (repeat_fp_prob = 0.50) at 0.1% prevalence and 99% sensitivity, computing prob_two_pos and posterior_two_pos. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-8-answer
+#| echo: true
+tibble(
+  retest_assumption = c("Conditionally Independent", "Cross-Reactive Repeat"),
+  repeat_fp_prob = c(0.01, 0.50)
+) |>
+  mutate(
+    prob_two_pos = 0.001 * 0.99^2 + 0.999 * 0.01 * repeat_fp_prob,
+    posterior_two_pos = (0.001 * 0.99^2) / prob_two_pos
+  )
+```
+
+###
+
+Multiplying likelihood ratios blindly assumes conditional independence given both $D$ and $D^c$. When shared biological cross-reactivity keeps $P(T_2^+ \mid T_1^+, D^c)$ at `0.50`, the two-positive posterior stalls at `16.4%` (`0.164`) instead of `90.8%`, which is why clinical confirmation protocols switch to an orthogonal mechanism (such as following an antigen screen with PCR).
+
+### Exercise 9
+
+Before plotting how prior prevalence and test specificity jointly govern single-test accuracy, inspect exact posterior probabilities at benchmark grid points. Replace the code in that chunk with a summary table across prior `prevalence` values `0.001`, `0.01`, `0.05`, and `0.10` and three `specificity` levels (`0.95`, `0.99`, and `0.999`) at fixed `99%` sensitivity, reshaped so each specificity level appears in its own column alongside `prevalence`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-9
+#| echo: false
+learnr2::question(
+  "Before plotting how prior prevalence and test specificity jointly govern single-test accuracy, inspect exact posterior probabilities at benchmark grid points. Replace the code in that chunk with a summary table across prior prevalence values 0.001, 0.01, 0.05, and 0.10 and three specificity levels (0.95, 0.99, and 0.999) at fixed 99% sensitivity, reshaped so each specificity level appears in its own column alongside prevalence. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-9-answer
+#| echo: true
+expand_grid(
+  prevalence = c(0.001, 0.01, 0.05, 0.10),
+  specificity = c(0.95, 0.99, 0.999)
+) |>
+  mutate(
+    posterior_prob = (prevalence * 0.99) /
+      (prevalence * 0.99 + (1 - prevalence) * (1 - specificity))
+  ) |>
+  pivot_wider(
+    names_from = specificity,
+    values_from = posterior_prob,
+    names_prefix = "spec_"
+  )
+```
+
+###
+
+At `0.1%` prevalence (`0.001`), tightening specificity from `95%` (`5%` false positives) to `99%` (`1%`) to `99.9%` (`0.1%`) drives $P(D \mid T^+)$ from `1.94%` (`0.0194`) to `9.02%` (`0.0902`) to `49.8%` (`0.498`). In population-wide screening for rare conditions, cutting the false-positive rate tenfold matters far more than shaving fractions of a percent off sensitivity.
+
+### Exercise 10
+
+Explore the full functional shape of these Bayes updating curves visually. Replace the code in that chunk with a line chart plotting exact `posterior_prob` $P(D \mid T^+)$ against prior `prevalence` over a fine grid from `0.0005` (`0.05%`) to `0.10` (`10%`) for a `99%` sensitive test, colored by the three specificity levels `0.95`, `0.99`, and `0.999`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-10
+#| echo: false
+learnr2::question(
+  "Explore the full functional shape of these Bayes updating curves visually. Replace the code in that chunk with a line chart plotting exact posterior_prob P(D | T+) against prior prevalence over a fine grid from 0.0005 (0.05%) to 0.10 (10%) for a 99% sensitive test, colored by the three specificity levels 0.95, 0.99, and 0.999. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-10-answer
+#| echo: true
+#| fig-alt: "Line chart of posterior probability given one positive test against prior prevalence from 0.0005 to 0.10 for specificity levels 0.95, 0.99, and 0.999 at 99% sensitivity. The 0.999 curve shoots steeply past 0.90 by 0.01 prevalence, the 0.99 curve passes 0.50 at 0.01 and reaches 0.917 at 0.10, and the 0.95 curve climbs slowly from 0.01 to 0.687."
+expand_grid(
+  prevalence = seq(0.0005, 0.10, by = 0.0005),
+  specificity = c(0.95, 0.99, 0.999)
+) |>
+  mutate(
+    posterior_prob = (prevalence * 0.99) /
+      (prevalence * 0.99 + (1 - prevalence) * (1 - specificity))
+  ) |>
+  ggplot(aes(x = prevalence, y = posterior_prob, color = factor(specificity))) +
+  geom_line()
+```
+
+###
+
+All three **[ggplot2](https://ggplot2.tidyverse.org/)** curves are concave and pass through `50%` posterior probability right where prior odds roughly offset the false-positive rate: near `0.1%` prevalence for `99.9%` specificity, `1.0%` prevalence for `99%` specificity, and `5.0%` prevalence for `95%` specificity.
+
+### Exercise 11
+
+Polish that figure into a publication-ready graphic. Format both axes as percentages (with the y-axis spanning `0%` to `100%`), order the legend from `"99.9% Specificity"` down to `"95% Specificity"` to match the vertical order of the curves, add dashed vertical reference lines at `0.1%` and `1%` prevalence, apply a minimal theme, and include a descriptive title, a subtitle citing the `0.1%`-prevalence posteriors (`1.9%`, `9.0%`, and `49.8%`), clean axis and legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-11
+#| echo: false
+learnr2::question(
+  "Polish that figure into a publication-ready graphic. Format both axes as percentages (with the y-axis spanning 0% to 100%), order the legend from \"99.9% Specificity\" down to \"95% Specificity\" to match the vertical order of the curves, add dashed vertical reference lines at 0.1% and 1% prevalence, apply a minimal theme, and include a descriptive title, a subtitle citing the 0.1%-prevalence posteriors (1.9%, 9.0%, and 49.8%), clean axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-11-answer
+#| echo: true
+#| fig-alt: "Polished line chart of posterior probability P(Condition | Positive) from 0% to 100% versus prior prevalence from 0% to 10% across 99.9%, 99%, and 95% specificity levels at 99% sensitivity, with dashed vertical lines at 0.1% and 1% prevalence. At 0.1% prevalence the three curves sit at 49.8%, 9.0%, and 1.9%, rising to 90.9%, 50.0%, and 16.7% at 1% prevalence."
+expand_grid(
+  prevalence = seq(0.0005, 0.10, by = 0.0005),
+  specificity = c(0.95, 0.99, 0.999)
+) |>
+  mutate(
+    posterior_prob = (prevalence * 0.99) /
+      (prevalence * 0.99 + (1 - prevalence) * (1 - specificity)),
+    spec_label = factor(
+      paste0(specificity * 100, "% Specificity"),
+      levels = c("99.9% Specificity", "99% Specificity", "95% Specificity")
+    )
+  ) |>
+  ggplot(aes(x = prevalence, y = posterior_prob, color = spec_label)) +
+  geom_line(linewidth = 1.1) +
+  geom_vline(xintercept = c(0.001, 0.01), linetype = "dashed", color = "gray50") +
+  scale_x_continuous(labels = label_percent()) +
+  scale_y_continuous(labels = label_percent(), limits = c(0, 1)) +
+  theme_minimal() +
+  labs(
+    title = "Posterior Probability After One Positive Test by Prior Prevalence",
+    subtitle = "At 0.1% prevalence and 99% sensitivity, raising specificity from 95% to 99% to 99.9%\nlifts P(Condition | Positive) from 1.9% to 9.0% to 49.8%",
+    x = "Prior Prevalence",
+    y = "Posterior Probability P(Condition | Positive)",
+    color = "Test Specificity",
+    caption = "Source: Exact Bayes' rule calculation with 99% test sensitivity"
+  )
+```
+
+###
+
+Ordering legend entries in the same top-to-bottom sequence as the plotted lines (`99.9%`, `99%`, `95%`) lets readers scan directly from curve to label without cross-referencing colors, while the `0.1%` and `1%` vertical benchmarks anchor why physicians target tests to symptomatic higher-prior patients before interpreting a single positive screen.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze diagnostic Bayes updating and specificity curves
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: bayes-rule-rare-conditions-and-sequential-updating-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze diagnostic Bayes updating and specificity curves In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a81f4c2 (HEAD -> main, origin/main) Analyze diagnostic Bayes updating and specificity curves
+3e07b91 Initial commit
+```
+
+###
+
+Bayes' rule and the law of total probability form a single engine for reasoning under uncertainty: prior prevalence sets the starting odds, likelihood ratios measure how sharply evidence discriminates between hypotheses, and conditional independence determines when sequential clues multiply cleanly.
+
+## Conditioning on the first step and conditional paradoxes
+
+Why does switching doors double your win rate in the Monty Hall game, and how can a medical treatment outperform standard care in both mild and severe patients yet look worse overall when all patients are combined? This section uses *conditioning on the first step*, `20,000`-game simulations across generalized `n`-door games, and a two-stratum clinical study to demystify both Monty Hall and Simpson's paradox.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that simulates `20,000` plays of the classic `3`-door Monty Hall game with random seed `1`—where the car is placed uniformly behind door `1`, `2`, or `3`, the contestant initially picks door `1`, and Monty (who knows where the car is) opens a goat door from the remaining doors, choosing uniformly between `2` and `3` whenever the car is behind door `1`—and prints a two-row summary comparing `wins` and `win_rate` for `"Stay"` and `"Switch"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that simulates 20,000 plays of the classic 3-door Monty Hall game with random seed 1—where the car is placed uniformly behind door 1, 2, or 3, the contestant initially picks door 1, and Monty (who knows where the car is) opens a goat door from the remaining doors, choosing uniformly between 2 and 3 whenever the car is behind door 1—and prints a two-row summary comparing wins and win_rate for \"Stay\" and \"Switch\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-1-answer
+#| echo: true
+set.seed(1)
+
+monty_3 <- tibble(
+  car_door = sample(1:3, size = 20000, replace = TRUE),
+  initial_pick = 1L
+) |>
+  mutate(
+    opened_door = if_else(
+      car_door == 1L,
+      sample(c(2L, 3L), size = n(), replace = TRUE),
+      6L - 1L - car_door
+    ),
+    switch_door = 6L - initial_pick - opened_door
+  )
+
+tibble(
+  strategy = c("Stay", "Switch"),
+  wins = c(
+    sum(monty_3$initial_pick == monty_3$car_door),
+    sum(monty_3$switch_door == monty_3$car_door)
+  ),
+  win_rate = wins / nrow(monty_3)
+)
+```
+
+###
+
+Across `20,000` simulated games, staying wins `6,735` times (`33.7%`, matching exact $1/3$) while switching wins `13,265` times (`66.3%`, matching exact $2/3$). Notice also how `6L - 1L - car_door` deterministically selects the lone remaining goat door whenever `car_door` is `2` or `3`, sidestepping the `sample()` single-integer trap cleanly.
+
+### Exercise 2
+
+See *why* switching wins two-thirds of the time by conditioning on the first step—whether the contestant's initial choice hid the `"Car"` or a `"Goat"`. Replace the code in that chunk so that, on the same `20,000` simulated games with random seed `1`, it groups by `first_pick_contents` (`"Car"` vs `"Goat"`) and reports `games`, `share_of_games`, `stay_win_rate`, and `switch_win_rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-2
+#| echo: false
+learnr2::question(
+  "See why switching wins two-thirds of the time by conditioning on the first step—whether the contestant's initial choice hid the \"Car\" or a \"Goat\". Replace the code in that chunk so that, on the same 20,000 simulated games with random seed 1, it groups by first_pick_contents (\"Car\" vs \"Goat\") and reports games, share_of_games, stay_win_rate, and switch_win_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-2-answer
+#| echo: true
+set.seed(1)
+
+tibble(
+  car_door = sample(1:3, size = 20000, replace = TRUE),
+  initial_pick = 1L
+) |>
+  mutate(
+    opened_door = if_else(
+      car_door == 1L,
+      sample(c(2L, 3L), size = n(), replace = TRUE),
+      6L - 1L - car_door
+    ),
+    switch_door = 6L - initial_pick - opened_door,
+    first_pick_contents = if_else(car_door == initial_pick, "Car", "Goat")
+  ) |>
+  summarize(
+    games = n(),
+    share_of_games = n() / 20000,
+    stay_win_rate = mean(initial_pick == car_door),
+    switch_win_rate = mean(switch_door == car_door),
+    .by = first_pick_contents
+  )
+```
+
+###
+
+Conditioning on the first step makes the conditional win rates `0` and `1`: when the initial pick hides a `"Goat"` (`66.3%` of games, exact $2/3$), Monty is forced to open the *other* goat door, guaranteeing (`100%`) that the remaining closed door holds the car. By the law of total probability, $P(\text{Switch Wins}) = 0 \cdot (1/3) + 1 \cdot (2/3) = 2/3$.
+
+### Exercise 3
+
+Verify that the `2/3` advantage still holds *conditionally* after seeing Monty open a specific door, say Door `3`. Replace the code in that chunk so that it filters the same `20,000` simulated games (random seed `1`, initial pick Door `1`) to the subset where `opened_door == 3`, counting `games` and computing `posterior_prob` for each remaining `car_door`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-3
+#| echo: false
+learnr2::question(
+  "Verify that the 2/3 advantage still holds conditionally after seeing Monty open a specific door, say Door 3. Replace the code in that chunk so that it filters the same 20,000 simulated games (random seed 1, initial pick Door 1) to the subset where opened_door == 3, counting games and computing posterior_prob for each remaining car_door. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-3-answer
+#| echo: true
+set.seed(1)
+
+tibble(
+  car_door = sample(1:3, size = 20000, replace = TRUE),
+  initial_pick = 1L
+) |>
+  mutate(
+    opened_door = if_else(
+      car_door == 1L,
+      sample(c(2L, 3L), size = n(), replace = TRUE),
+      6L - 1L - car_door
+    )
+  ) |>
+  filter(opened_door == 3L) |>
+  count(car_door, name = "games") |>
+  mutate(posterior_prob = games / sum(games))
+```
+
+###
+
+Even after conditioning on the specific event $\{\text{Monty opens Door 3}\}$, Door `2` holds the car in `6,521` of `9,921` games (`65.7%`, exact $2/3$) versus `3,400` (`34.3%`, exact $1/3$) for Door `1`. When the car is behind Door `1`, Monty opens Door `3` only half the time ($P(M_3 \mid C_1) = 1/2$), whereas when the car is behind Door `2`, Monty *must* open Door `3` ($P(M_3 \mid C_2) = 1$), doubling Door `2`'s likelihood in Bayes' rule.
+
+### Exercise 4
+
+Contrast Monty Hall with the *Monty Fall* variant, where an ignorant host slips on a banana peel, randomly opens either Door `2` or Door `3` without knowing where the car is, and happens to reveal a goat. Replace the code in that chunk to simulate `20,000` games with random seed `1` where `car_door` is uniform on `1:3`, `initial_pick` is `1`, and `opened_door` is chosen uniformly from `2` and `3` independently of `car_door`, then filter to games where `opened_door != car_door` and report `games_with_goat_revealed`, `stay_win_rate`, and `switch_win_rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-4
+#| echo: false
+learnr2::question(
+  "Contrast Monty Hall with the Monty Fall variant, where an ignorant host slips on a banana peel, randomly opens either Door 2 or Door 3 without knowing where the car is, and happens to reveal a goat. Replace the code in that chunk to simulate 20,000 games with random seed 1 where car_door is uniform on 1:3, initial_pick is 1, and opened_door is chosen uniformly from 2 and 3 independently of car_door, then filter to games where opened_door != car_door and report games_with_goat_revealed, stay_win_rate, and switch_win_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-4-answer
+#| echo: true
+set.seed(1)
+
+tibble(
+  car_door = sample(1:3, size = 20000, replace = TRUE),
+  initial_pick = 1L,
+  opened_door = sample(c(2L, 3L), size = 20000, replace = TRUE)
+) |>
+  filter(opened_door != car_door) |>
+  mutate(switch_door = 6L - initial_pick - opened_door) |>
+  summarize(
+    games_with_goat_revealed = n(),
+    stay_win_rate = mean(initial_pick == car_door),
+    switch_win_rate = mean(switch_door == car_door)
+  )
+```
+
+###
+
+When the host does not know where the car is, conditioning on a goat appearing (`13,363` of `20,000` games, about $2/3$) collapses the switch advantage to `50–50` (`50.4%` stay vs `49.6%` switch). Conditional probability depends not just on *what* outcome you observe (an open goat door), but on the *selection protocol* that produced it: an ignorant host eliminates half the `car_door != 1` games by accidentally revealing the car.
+
+### Exercise 5
+
+Generalize Monty Hall to `n` doors where Monty knowingly opens `k` goat doors ($1 \le k \le n - 2$) and a switching player picks uniformly among the $n - k - 1$ remaining unopened doors. Replace the code in that chunk so that, with random seed `1` and `20,000` simulated games per row, it evaluates four `(n_doors, k_opened)` settings—`(3, 1)`, `(4, 1)`, `(4, 2)`, and `(10, 8)`—reporting `sim_stay`, `exact_stay` ($1 / n$), `sim_switch`, and `exact_switch` ($(n - 1) / [n(n - k - 1)]$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-5
+#| echo: false
+learnr2::question(
+  "Generalize Monty Hall to n doors where Monty knowingly opens k goat doors (1 <= k <= n - 2) and a switching player picks uniformly among the n - k - 1 remaining unopened doors. Replace the code in that chunk so that, with random seed 1 and 20,000 simulated games per row, it evaluates four (n_doors, k_opened) settings—(3, 1), (4, 1), (4, 2), and (10, 8)—reporting sim_stay, exact_stay (1 / n), sim_switch, and exact_switch ((n - 1) / (n * (n - k - 1))). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-5-answer
+#| echo: true
+sim_general_monty <- function(n_doors, k_opened, n_sims = 20000) {
+  car <- sample.int(n_doors, size = n_sims, replace = TRUE)
+  stay_win <- car == 1L
+  switch_win <- map_lgl(car, function(c_door) {
+    goat_doors <- setdiff(2:n_doors, c_door)
+    opened <- if (length(goat_doors) == k_opened) {
+      goat_doors
+    } else {
+      sample(goat_doors, size = k_opened)
+    }
+    remaining <- setdiff(2:n_doors, opened)
+    switched <- if (length(remaining) == 1L) {
+      remaining
+    } else {
+      sample(remaining, size = 1L)
+    }
+    switched == c_door
+  })
+  tibble(
+    sim_stay = mean(stay_win),
+    exact_stay = 1 / n_doors,
+    sim_switch = mean(switch_win),
+    exact_switch = (n_doors - 1) / (n_doors * (n_doors - k_opened - 1))
+  )
+}
+
+set.seed(1)
+
+tibble(
+  n_doors = c(3L, 4L, 4L, 10L),
+  k_opened = c(1L, 1L, 2L, 8L)
+) |>
+  mutate(results = map2(n_doors, k_opened, sim_general_monty)) |>
+  unnest(results)
+```
+
+###
+
+Extreme cases sharpen intuition immediately: with `10` doors and Monty opening `8` goat doors, staying wins just `10.2%` (`0.10` exact) while switching concentrates all `9/10` of the remaining probability mass onto the single other closed door (`89.8%` simulated, `0.90` exact). Even when Monty opens only `1` of `4` doors, switching climbs from `25.0%` (`1/4`) to `37.6%` (`3/8 = 0.375` exact) because `(n - 1) / [n(n - k - 1)]` always exceeds `1 / n` for every $k \ge 1$.
+
+### Exercise 6
+
+Turn now to *Simpson's paradox*, where failing to condition on a confounding variable reverses an inequality across groups. Replace the code in that chunk to create and print a four-row clinical outcome dataset (`800` patients total) across two `severity` strata (`"Mild"` and `"Severe"`) and two `regimen` options (`"Treatment"` and `"Standard Care"`): in `"Mild"`, `"Treatment"` records `72` `recoveries` out of `80` `patients` and `"Standard Care"` records `272` out of `320`, while in `"Severe"`, `"Treatment"` records `192` out of `320` and `"Standard Care"` records `36` out of `80`, adding `non_recoveries` (`patients - recoveries`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-6
+#| echo: false
+learnr2::question(
+  "Turn now to Simpson's paradox, where failing to condition on a confounding variable reverses an inequality across groups. Replace the code in that chunk to create and print a four-row clinical outcome dataset (800 patients total) across two severity strata (\"Mild\" and \"Severe\") and two regimen options (\"Treatment\" and \"Standard Care\"): in \"Mild\", \"Treatment\" records 72 recoveries out of 80 patients and \"Standard Care\" records 272 out of 320, while in \"Severe\", \"Treatment\" records 192 out of 320 and \"Standard Care\" records 36 out of 80, adding non_recoveries (patients - recoveries). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-6-answer
+#| echo: true
+tibble(
+  severity = c("Mild", "Mild", "Severe", "Severe"),
+  regimen = c("Treatment", "Standard Care", "Treatment", "Standard Care"),
+  patients = c(80L, 320L, 320L, 80L),
+  recoveries = c(72L, 272L, 192L, 36L)
+) |>
+  mutate(non_recoveries = patients - recoveries)
+```
+
+###
+
+Notice the lopsided sample sizes before doing any arithmetic: `320` of the `400` `"Treatment"` patients come from `"Severe"` cases, whereas `320` of the `400` `"Standard Care"` patients come from `"Mild"` cases. In observational hospital records, doctors routinely assign a newer or more intensive intervention to sicker patients while leaving milder cases on standard care.
+
+### Exercise 7
+
+Compute the naive overall recovery rate $P(A \mid B)$ versus $P(A \mid B^c)$ when `severity` is ignored. Replace the code in that chunk so that it sums `patients` and `recoveries` by `regimen` across all `800` patients and computes overall `recovery_rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-7
+#| echo: false
+learnr2::question(
+  "Compute the naive overall recovery rate P(A | B) versus P(A | B^c) when severity is ignored. Replace the code in that chunk so that it sums patients and recoveries by regimen across all 800 patients and computes overall recovery_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-7-answer
+#| echo: true
+tibble(
+  severity = c("Mild", "Mild", "Severe", "Severe"),
+  regimen = c("Treatment", "Standard Care", "Treatment", "Standard Care"),
+  patients = c(80L, 320L, 320L, 80L),
+  recoveries = c(72L, 272L, 192L, 36L)
+) |>
+  summarize(
+    patients = sum(patients),
+    recoveries = sum(recoveries),
+    recovery_rate = recoveries / patients,
+    .by = regimen
+  )
+```
+
+###
+
+Aggregated across all `800` patients, `"Treatment"` appears substantially worse: only `264 / 400 = 66.0%` (`0.66`) of treated patients recover, trailing `"Standard Care"` at `308 / 400 = 77.0%` (`0.77`) by `11` percentage points ($P(A \mid B) < P(A \mid B^c)$).
+
+### Exercise 8
+
+Now condition on baseline `severity` $C$ to compare $P(A \mid B, C)$ against $P(A \mid B^c, C)$ inside each stratum separately. Replace the code in that chunk to compute `recovery_rate` for each `(severity, regimen)` pair, reshape `Treatment` and `Standard Care` into side-by-side columns per `severity` row, and compute `rate_diff` (`Treatment` minus `Standard Care`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-8
+#| echo: false
+learnr2::question(
+  "Now condition on baseline severity C to compare P(A | B, C) against P(A | B^c, C) inside each stratum separately. Replace the code in that chunk to compute recovery_rate for each (severity, regimen) pair, reshape Treatment and Standard Care into side-by-side columns per severity row, and compute rate_diff (Treatment minus Standard Care). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-8-answer
+#| echo: true
+tibble(
+  severity = c("Mild", "Mild", "Severe", "Severe"),
+  regimen = c("Treatment", "Standard Care", "Treatment", "Standard Care"),
+  patients = c(80L, 320L, 320L, 80L),
+  recoveries = c(72L, 272L, 192L, 36L)
+) |>
+  mutate(recovery_rate = recoveries / patients) |>
+  select(severity, regimen, recovery_rate) |>
+  pivot_wider(names_from = regimen, values_from = recovery_rate) |>
+  mutate(rate_diff = Treatment - `Standard Care`)
+```
+
+###
+
+That is *Simpson's paradox* in full: `"Treatment"` beats `"Standard Care"` in `"Mild"` cases (`90.0%` vs `85.0%`, `+5.0` percentage points) *and* beats `"Standard Care"` in `"Severe"` cases (`60.0%` vs `45.0%`, `+15.0` percentage points), so $P(A \mid B, C) > P(A \mid B^c, C)$ holds in every stratum even while $P(A \mid B) < P(A \mid B^c)$ holds overall.
+
+### Exercise 9
+
+Use the law of total probability to expose the exact algebraic mechanism behind the reversal. Replace the code in that chunk so that within each `regimen` it computes `stratum_weight` ($P(C \mid B)$ or $P(C \mid B^c)$, the share of that regimen's patients in each `severity` group), `recovery_rate`, and `weighted_contribution` (`stratum_weight * recovery_rate`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-9
+#| echo: false
+learnr2::question(
+  "Use the law of total probability to expose the exact algebraic mechanism behind the reversal. Replace the code in that chunk so that within each regimen it computes stratum_weight (P(C | B) or P(C | B^c), the share of that regimen's patients in each severity group), recovery_rate, and weighted_contribution (stratum_weight * recovery_rate). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-9-answer
+#| echo: true
+tibble(
+  severity = c("Mild", "Mild", "Severe", "Severe"),
+  regimen = c("Treatment", "Standard Care", "Treatment", "Standard Care"),
+  patients = c(80L, 320L, 320L, 80L),
+  recoveries = c(72L, 272L, 192L, 36L)
+) |>
+  mutate(
+    stratum_weight = patients / sum(patients),
+    recovery_rate = recoveries / patients,
+    weighted_contribution = stratum_weight * recovery_rate,
+    .by = regimen
+  ) |>
+  select(regimen, severity, stratum_weight, recovery_rate, weighted_contribution)
+```
+
+###
+
+By the law of total probability, $P(A \mid B) = P(A \mid B, C)P(C \mid B) + P(A \mid B, C^c)P(C^c \mid B)$ is a weighted average with *regimen-specific* weights: `"Treatment"` puts `80%` weight (`0.80`) on low-recovery `"Severe"` cases (`0.18 + 0.48 = 0.66`), whereas `"Standard Care"` puts `80%` weight (`0.80`) on high-recovery `"Mild"` cases (`0.68 + 0.09 = 0.77`). Baseline `severity` is a *confounder* that affects both regimen assignment and recovery, so conditioning on `severity` gives the trustworthy clinical comparison.
+
+### Exercise 10
+
+Assemble a unified six-row comparison table combining both strata with the aggregated totals so a single chart can display the paradox side by side. Replace the code in that chunk to bind `"Mild Cases"` and `"Severe Cases"` rows with `"Overall (Aggregated)"` rows, storing `group` (ordered `"Mild Cases"`, `"Severe Cases"`, `"Overall (Aggregated)"`), `regimen`, `patients`, `recoveries`, and `recovery_rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-10
+#| echo: false
+learnr2::question(
+  "Assemble a unified six-row comparison table combining both strata with the aggregated totals so a single chart can display the paradox side by side. Replace the code in that chunk to bind \"Mild Cases\" and \"Severe Cases\" rows with \"Overall (Aggregated)\" rows, storing group (ordered \"Mild Cases\", \"Severe Cases\", \"Overall (Aggregated)\"), regimen, patients, recoveries, and recovery_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-10-answer
+#| echo: true
+clinical <- tibble(
+  severity = c("Mild", "Mild", "Severe", "Severe"),
+  regimen = c("Treatment", "Standard Care", "Treatment", "Standard Care"),
+  patients = c(80L, 320L, 320L, 80L),
+  recoveries = c(72L, 272L, 192L, 36L)
+)
+
+bind_rows(
+  clinical |>
+    transmute(
+      group = paste(severity, "Cases"),
+      regimen,
+      patients,
+      recoveries,
+      recovery_rate = recoveries / patients
+    ),
+  clinical |>
+    summarize(
+      group = "Overall (Aggregated)",
+      patients = sum(patients),
+      recoveries = sum(recoveries),
+      recovery_rate = recoveries / patients,
+      .by = regimen
+    )
+) |>
+  mutate(
+    group = factor(group, levels = c("Mild Cases", "Severe Cases", "Overall (Aggregated)"))
+  )
+```
+
+###
+
+Putting the four stratified rows and two aggregated rows into one tidy frame reveals the whole story in five columns: within both `"Mild Cases"` (`0.90` vs `0.85`) and `"Severe Cases"` (`0.60` vs `0.45`) `"Treatment"` leads, yet in `"Overall (Aggregated)"` (`0.66` vs `0.77`) the ranking flips.
+
+### Exercise 11
+
+Make a rough grouped bar chart of those six recovery rates first. Replace the code in that chunk so that it plots side-by-side dodged bars of `recovery_rate` across `group` (`"Mild Cases"`, `"Severe Cases"`, and `"Overall (Aggregated)"`), filled by `regimen`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-11
+#| echo: false
+learnr2::question(
+  "Make a rough grouped bar chart of those six recovery rates first. Replace the code in that chunk so that it plots side-by-side dodged bars of recovery_rate across group (\"Mild Cases\", \"Severe Cases\", and \"Overall (Aggregated)\"), filled by regimen. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-11-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart of recovery rate across Mild Cases, Severe Cases, and Overall (Aggregated), filled by Standard Care and Treatment. Treatment bars stand taller than Standard Care in both Mild Cases (0.90 vs 0.85) and Severe Cases (0.60 vs 0.45), whereas in Overall (Aggregated) the Standard Care bar surpasses Treatment (0.77 vs 0.66)."
+clinical <- tibble(
+  severity = c("Mild", "Mild", "Severe", "Severe"),
+  regimen = c("Treatment", "Standard Care", "Treatment", "Standard Care"),
+  patients = c(80L, 320L, 320L, 80L),
+  recoveries = c(72L, 272L, 192L, 36L)
+)
+
+bind_rows(
+  clinical |>
+    transmute(
+      group = paste(severity, "Cases"),
+      regimen,
+      patients,
+      recoveries,
+      recovery_rate = recoveries / patients
+    ),
+  clinical |>
+    summarize(
+      group = "Overall (Aggregated)",
+      patients = sum(patients),
+      recoveries = sum(recoveries),
+      recovery_rate = recoveries / patients,
+      .by = regimen
+    )
+) |>
+  mutate(
+    group = factor(group, levels = c("Mild Cases", "Severe Cases", "Overall (Aggregated)"))
+  ) |>
+  ggplot(aes(x = group, y = recovery_rate, fill = regimen)) +
+  geom_col(position = "dodge")
+```
+
+###
+
+While the dodged bars already show the rank reversal in `"Overall (Aggregated)"`, they hide *why* it happens because every bar has equal visual width regardless of whether it represents `80` patients or `320` patients.
+
+### Exercise 12
+
+Finish the tutorial with a polished faceted Simpson's paradox chart that makes both the rank reversal and the sample-size confounding unmistakable. Facet across `"Mild Cases"`, `"Severe Cases"`, and `"Overall (Aggregated)"`, order `"Treatment"` before `"Standard Care"` on the x-axis, annotate each bar with its exact percentage and sample size (`n = ...`), format the y-axis as percentages with headroom above `100%` for the labels, apply a minimal theme, and include a clear title, a takeaway subtitle citing all three comparisons (`90% vs 85%`, `60% vs 45%`, and `66% vs 77%`), readable axis labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-12
+#| echo: false
+learnr2::question(
+  "Finish the tutorial with a polished faceted Simpson's paradox chart that makes both the rank reversal and the sample-size confounding unmistakable. Facet across \"Mild Cases\", \"Severe Cases\", and \"Overall (Aggregated)\", order \"Treatment\" before \"Standard Care\" on the x-axis, annotate each bar with its exact percentage and sample size (n = ...), format the y-axis as percentages with headroom above 100% for the labels, apply a minimal theme, and include a clear title, a takeaway subtitle citing all three comparisons (90% vs 85%, 60% vs 45%, and 66% vs 77%), readable axis labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditioning-on-the-first-step-and-conditional-paradoxes-12-answer
+#| echo: true
+#| fig-alt: "Three-panel faceted bar chart comparing Treatment and Standard Care recovery rates across Mild Cases, Severe Cases, and Overall (Aggregated), with percentage and sample-size labels above every bar. Treatment exceeds Standard Care in Mild Cases (90%, n = 80 vs 85%, n = 320) and Severe Cases (60%, n = 320 vs 45%, n = 80), yet falls behind Overall (66%, n = 400 vs 77%, n = 400)."
+clinical <- tibble(
+  severity = c("Mild", "Mild", "Severe", "Severe"),
+  regimen = c("Treatment", "Standard Care", "Treatment", "Standard Care"),
+  patients = c(80L, 320L, 320L, 80L),
+  recoveries = c(72L, 272L, 192L, 36L)
+)
+
+bind_rows(
+  clinical |>
+    transmute(
+      group = paste(severity, "Cases"),
+      regimen,
+      patients,
+      recoveries,
+      recovery_rate = recoveries / patients
+    ),
+  clinical |>
+    summarize(
+      group = "Overall (Aggregated)",
+      patients = sum(patients),
+      recoveries = sum(recoveries),
+      recovery_rate = recoveries / patients,
+      .by = regimen
+    )
+) |>
+  mutate(
+    group = factor(group, levels = c("Mild Cases", "Severe Cases", "Overall (Aggregated)")),
+    regimen = factor(regimen, levels = c("Treatment", "Standard Care")),
+    bar_label = paste0(round(recovery_rate * 100), "%\n(n = ", patients, ")")
+  ) |>
+  ggplot(aes(x = regimen, y = recovery_rate, fill = regimen)) +
+  geom_col(width = 0.62) +
+  geom_text(aes(label = bar_label), vjust = -0.3, size = 3.3) +
+  facet_wrap(~ group) +
+  scale_y_continuous(labels = label_percent(), limits = c(0, 1.08), breaks = seq(0, 1, 0.2)) +
+  theme_minimal() +
+  theme(legend.position = "none") +
+  labs(
+    title = "Patient Recovery Rates Stratified by Severity vs Aggregated Overall",
+    subtitle = "Treatment leads in both Mild (90% vs 85%) and Severe (60% vs 45%) strata,\nyet trails Overall (66% vs 77%) because 80% of Treatment patients are Severe",
+    x = "Clinical Regimen",
+    y = "Recovery Rate",
+    caption = "Source: Two-stratum clinical cohort illustrating Simpson's paradox (N = 800 patients)"
+  )
+```
+
+###
+
+Printing `(n = 80)` and `(n = 320)` directly above the stratified bars turns Simpson's paradox from an apparent contradiction into an immediate visual audit: the `"Overall (Aggregated)"` panel averages `320` severe `"Treatment"` cases against `320` mild `"Standard Care"` cases, proving why analysts must condition on pre-treatment confounders rather than pooling unequal risk groups.
+
+## Summary
+
+This tutorial covered Chapter 2: Conditional Probability from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how conditioning updates probabilities on restricted sample spaces, why Bayes' rule and natural frequencies expose the base-rate fallacy before sequential re-testing restores certainty, and how conditioning on the first step resolves both the generalized Monty Hall problem and Simpson's paradox.
+
+For empirical research on why natural-frequency tables dramatically reduce base-rate errors in diagnostic reasoning, read Gerd Gigerenzer and Ulrich Hoffrage's 1995 *Psychological Review* article [*How to Improve Bayesian Reasoning Without Instruction: Frequency Formats*](https://doi.org/10.1037/0033-295X.102.4.684). For the classic real-world observational study of Simpson's paradox across academic departments, see P. J. Bickel, E. A. Hammel, and J. W. O'Connell's 1975 *Science* article [*Sex Bias in Graduate Admissions: Data from Berkeley*](https://doi.org/10.1126/science.187.4175.398).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/conditional-probability/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto analysis pairs analytical probability formulas and `20,000`-draw Monte Carlo checks across rare-condition diagnostic screening, generalized Monty Hall strategies, and confounded clinical recovery rates.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/conditional-probability/`.
+
+###
+
+Chapter 3 builds directly on sample spaces and conditional probability to introduce discrete random variables, probability mass functions, cumulative distribution functions, and named families including the Binomial, Hypergeometric, and Geometric distributions.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "conditional-probability")
+```

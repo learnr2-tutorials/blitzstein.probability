@@ -1,0 +1,1244 @@
+---
+title: "Moments"
+subtitle: "Raw and central moments, skewness, excess kurtosis, heavy-tailed outliers, moment generating functions, and the Lognormal moment problem."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 6
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 6: Moments from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how raw, central, and standardized moments summarize location, spread, asymmetry, and tail weight, why heavy-tailed outliers destabilize sample kurtosis and standard deviation relative to the median and MAD, how moment generating functions turn sums of independent variables into products, and why finite moments fail to pin down the Lognormal distribution.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `moments`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Moments"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named moments. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Moments\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Just as physics weights mass by powers of lever-arm distance around a pivot, probability defines the $k$th moment $E(X^k)$ to summarize a distribution's center ($k = 1$), spread ($k = 2$), asymmetry ($k = 3$), and tail extremity ($k = 4$). A $k$th moment exists only when $E(|X|^k) < \infty$, so heavy-tailed models can possess a finite mean while lacking higher moments altogether.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Pairing closed-form probability formulas from base **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** with **tidyverse** simulation tables lets you test how sample moments behave at finite sample sizes. High-order moments amplify extreme draws to the third and fourth power, so simulation quickly reveals where asymptotic theory converges slowly.
+
+## Sample moments, skewness, and heavy-tailed kurtosis
+
+For a random variable $X$ with mean $\mu = E(X)$ and standard deviation $\sigma = \sqrt{\text{Var}(X)}$, standardizing to $Z = (X - \mu)/\sigma$ yields *skewness* $\text{Skew}(X) = E(Z^3)$ and *excess kurtosis* $\text{Kurt}(X) = E(Z^4) - 3$. This section compares exact and simulated moments across Normal, Uniform, Exponential, Poisson, and Student-$t$ distributions and tests how heavy-tailed outliers affect sample moments versus robust summaries.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that simulates `30,000` draws from $\text{Expo}(1)$ with random seed `1` and produces a four-row summary table for orders `k = 1` through `4` comparing the exact raw moment $k!$, the sample raw moment, the exact central moment (`0`, `1`, `2`, `9`), and the sample central moment, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that simulates 30,000 draws from Expo(1) with random seed 1 and produces a four-row summary table for orders k = 1 through 4 comparing the exact raw moment k!, the sample raw moment, the exact central moment (0, 1, 2, 9), and the sample central moment, rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-1-answer
+#| echo: true
+set.seed(1)
+x_exp <- rexp(30000, rate = 1)
+
+tibble(
+  k = 1:4,
+  exact_raw = factorial(k),
+  sample_raw = map_dbl(k, ~ mean(x_exp^.x)),
+  exact_central = c(0, 1, 2, 9),
+  sample_central = map_dbl(k, ~ mean((x_exp - mean(x_exp))^.x))
+) |>
+  mutate(across(-k, ~ round(.x, 3)))
+```
+
+###
+
+For $X \sim \text{Expo}(1)$, raw moments grow factorially as $E(X^k) = k!$ (`1`, `2`, `6`, `24`), which mixes location with shape. Centering at $\mu = 1$ zeroes out the first central moment and isolates variance (`0.993` vs `1`), right-tail third central moment (`1.99` vs `2`), and fourth central moment (`8.98` vs `9`).
+
+### Exercise 2
+
+Test how affine rescaling affects standardized moments. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` draws of $X \sim \text{Expo}(1)$, forms $Y = 10 + 5X$ and $Z = 10 - 5X$, and summarizes each variable's sample mean, sample SD, sample skewness, and sample excess kurtosis, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-2
+#| echo: false
+learnr2::question(
+  "Test how affine rescaling affects standardized moments. Replace the code in that chunk so that, with random seed 1, it simulates 30,000 draws of X ~ Expo(1), forms Y = 10 + 5X and Z = 10 - 5X, and summarizes each variable's sample mean, sample SD, sample skewness, and sample excess kurtosis, rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-2-answer
+#| echo: true
+set.seed(1)
+x <- rexp(30000, rate = 1)
+
+tibble(
+  variable = c("X", "Y = 10 + 5X", "Z = 10 - 5X"),
+  values = list(x, 10 + 5 * x, 10 - 5 * x)
+) |>
+  mutate(
+    mean = map_dbl(values, mean),
+    sd = map_dbl(values, sd),
+    skewness = map_dbl(values, ~ mean(((.x - mean(.x)) / sd(.x))^3)),
+    excess_kurtosis = map_dbl(values, ~ mean(((.x - mean(.x)) / sd(.x))^4) - 3)
+  ) |>
+  select(-values) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Because $(a + bX - (a + b\mu)) / (|b|\sigma) = \text{sign}(b)(X - \mu)/\sigma$, shifting by `10` and scaling by `+5` leaves both skewness (`2.01`) and excess kurtosis (`6.11`) completely unchanged, making both dimensionless shape summaries free of measurement units. Multiplying by `-5` reflects the right tail into a left tail—flipping skewness to `-2.01`—while fourth powers keep excess kurtosis at `6.11`.
+
+### Exercise 3
+
+Build a theoretical benchmark table across the chapter's canonical distributions before running Monte Carlo comparisons. Replace the code in that chunk with a five-row table listing the exact theoretical mean, SD, skewness, and excess kurtosis for `Normal(0, 1)`, `Uniform(0, 1)`, `Exponential(1)`, `Poisson(4)`, and `Student-t(df = 5)`, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-3
+#| echo: false
+learnr2::question(
+  "Build a theoretical benchmark table across the chapter's canonical distributions before running Monte Carlo comparisons. Replace the code in that chunk with a five-row table listing the exact theoretical mean, SD, skewness, and excess kurtosis for Normal(0, 1), Uniform(0, 1), Exponential(1), Poisson(4), and Student-t(df = 5), rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-3-answer
+#| echo: true
+tibble(
+  distribution = c(
+    "Normal(0, 1)",
+    "Uniform(0, 1)",
+    "Exponential(1)",
+    "Poisson(4)",
+    "Student-t(df = 5)"
+  ),
+  mean = c(0, 0.5, 1, 4, 0),
+  sd = c(1, 1 / sqrt(12), 1, 2, sqrt(5 / 3)),
+  skewness = c(0, 0, 2, 1 / sqrt(4), 0),
+  excess_kurtosis = c(0, -6 / 5, 6, 1 / 4, 6 / (5 - 4))
+) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Subtracting `3` from $E(Z^4)$ sets every Normal distribution's excess kurtosis to `0` since $E(Z^4) = 3$ for $Z \sim \mathcal{N}(0, 1)$. Bounded $\text{Unif}(0, 1)$ has negative excess kurtosis (`-1.2`), whereas both asymmetric $\text{Expo}(1)$ and symmetric $t_5$ share an excess kurtosis of `6` for completely different structural reasons—one-sided exponential decay versus polynomial $t_5$ tails.
+
+### Exercise 4
+
+Compare those exact theoretical formulas against simulated samples of size `30,000`. Replace the code in that chunk so that, with random seed `1`, it draws `30,000` observations from `Normal(0, 1)`, `Uniform(0, 1)`, `Exponential(1)`, `Poisson(4)`, and `Student-t(df = 5)` in that exact order and compares theoretical versus sample skewness and theoretical versus sample excess kurtosis, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-4
+#| echo: false
+learnr2::question(
+  "Compare those exact theoretical formulas against simulated samples of size 30,000. Replace the code in that chunk so that, with random seed 1, it draws 30,000 observations from Normal(0, 1), Uniform(0, 1), Exponential(1), Poisson(4), and Student-t(df = 5) in that exact order and compares theoretical versus sample skewness and theoretical versus sample excess kurtosis, rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-4-answer
+#| echo: true
+set.seed(1)
+sims <- list(
+  "Normal(0, 1)" = rnorm(30000, 0, 1),
+  "Uniform(0, 1)" = runif(30000, 0, 1),
+  "Exponential(1)" = rexp(30000, 1),
+  "Poisson(4)" = rpois(30000, 4),
+  "Student-t(df = 5)" = rt(30000, df = 5)
+)
+
+tibble(
+  distribution = names(sims),
+  theo_skew = c(0, 0, 2, 1 / sqrt(4), 0),
+  samp_skew = map_dbl(sims, ~ mean(((.x - mean(.x)) / sd(.x))^3)),
+  theo_kurt = c(0, -6 / 5, 6, 1 / 4, 6 / (5 - 4)),
+  samp_kurt = map_dbl(sims, ~ mean(((.x - mean(.x)) / sd(.x))^4) - 3)
+) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Light-tailed families match theory to within `0.01` at $n = 30{,}000$ (`-1.21` vs `-1.2` for Uniform and `0.252` vs `0.25` for $\text{Pois}(4)$), whereas $t_5$ shows noticeable sampling noise in both skewness (`0.138` vs `0`) and excess kurtosis (`5.43` vs `6`). Estimating a fourth moment reliably requires a finite eighth moment $E(X^8)$, which diverges for any Student-$t$ distribution with degrees of freedom $\nu \le 8$.
+
+### Exercise 5
+
+Inspect how Student-$t$ sample kurtosis behaves across the $\nu = 4$ existence boundary. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` draws from Student-$t$ distributions with degrees of freedom `3`, `4`, `5`, `10`, and `30` in order and reports theoretical excess kurtosis (`Inf` when $\nu \le 4$), sample excess kurtosis, sample SD, and the largest absolute standardized value $|Z|$ in each draw, rounded to `2` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-5
+#| echo: false
+learnr2::question(
+  "Inspect how Student-t sample kurtosis behaves across the nu = 4 existence boundary. Replace the code in that chunk so that, with random seed 1, it simulates 30,000 draws from Student-t distributions with degrees of freedom 3, 4, 5, 10, and 30 in order and reports theoretical excess kurtosis (Inf when nu <= 4), sample excess kurtosis, sample SD, and the largest absolute standardized value |Z| in each draw, rounded to 2 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-5-answer
+#| echo: true
+set.seed(1)
+
+tibble(df = c(3, 4, 5, 10, 30)) |>
+  mutate(
+    draws = map(df, ~ rt(30000, df = .x)),
+    theo_kurt = if_else(df > 4, 6 / (df - 4), Inf),
+    samp_kurt = map_dbl(draws, ~ mean(((.x - mean(.x)) / sd(.x))^4) - 3),
+    samp_sd = map_dbl(draws, sd),
+    max_abs_z = map_dbl(draws, ~ max(abs((.x - mean(.x)) / sd(.x))))
+  ) |>
+  select(-draws) |>
+  mutate(across(where(is.numeric), ~ round(.x, 2)))
+```
+
+###
+
+A Student-$t_\nu$ distribution has finite $k$th moment if and only if $k < \nu$, so `df = 3` and `df = 4` have infinite theoretical kurtosis (`Inf`) even though finite samples always return finite numbers (`29.2` and `14.4`) dominated by single extreme draws above `20` SDs (`22.6` and `20.0`). As `df` rises to `30`, excess kurtosis shrinks to `0.21` (`0.23` exact) and the most extreme draw drops to `5.02` SDs, approaching the standard Normal distribution.
+
+### Exercise 6
+
+Track how a discrete count family loses its skewness and excess kurtosis as its rate grows. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` draws from $\text{Pois}(\lambda)$ for `lambda = c(0.5, 1, 4, 10, 25)` in order and compares exact skewness $1/\sqrt{\lambda}$, sample skewness, exact excess kurtosis $1/\lambda$, and sample excess kurtosis, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-6
+#| echo: false
+learnr2::question(
+  "Track how a discrete count family loses its skewness and excess kurtosis as its rate grows. Replace the code in that chunk so that, with random seed 1, it simulates 30,000 draws from Pois(lambda) for lambda = c(0.5, 1, 4, 10, 25) in order and compares exact skewness 1/sqrt(lambda), sample skewness, exact excess kurtosis 1/lambda, and sample excess kurtosis, rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-6-answer
+#| echo: true
+set.seed(1)
+
+tibble(lambda = c(0.5, 1, 4, 10, 25)) |>
+  mutate(
+    draws = map(lambda, ~ rpois(30000, lambda = .x)),
+    theo_skew = 1 / sqrt(lambda),
+    samp_skew = map_dbl(draws, ~ mean(((.x - mean(.x)) / sd(.x))^3)),
+    theo_kurt = 1 / lambda,
+    samp_kurt = map_dbl(draws, ~ mean(((.x - mean(.x)) / sd(.x))^4) - 3)
+  ) |>
+  select(-draws) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+At $\lambda = 0.5$, Poisson counts pile up against zero, producing strong right skewness (`1.41`) and excess kurtosis (`2`). By $\lambda = 25$, exact skewness falls to `0.2` and excess kurtosis falls to `0.04` because $\text{Pois}(25)$ has the same distribution as summing `25` independent $\text{Pois}(1)$ counts, previewing Central Limit Theorem normalization.
+
+### Exercise 7
+
+Verify why skewed distributions pull the mean away from the median through their loss functions. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` draws from $\text{Expo}(1)$ and evaluates four candidate summaries—the exact median $\log(2)$, `0.85`, the exact mean `1`, and `1.15`—reporting each candidate's value, sample mean squared error, and sample mean absolute error, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-7
+#| echo: false
+learnr2::question(
+  "Verify why skewed distributions pull the mean away from the median through their loss functions. Replace the code in that chunk so that, with random seed 1, it simulates 30,000 draws from Expo(1) and evaluates four candidate summaries—the exact median log(2), 0.85, the exact mean 1, and 1.15—reporting each candidate's value, sample mean squared error, and sample mean absolute error, rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-7-answer
+#| echo: true
+set.seed(1)
+x_exp <- rexp(30000, rate = 1)
+
+tibble(
+  candidate = c("Median log(2)", "c = 0.85", "Mean = 1", "c = 1.15"),
+  c_val = c(log(2), 0.85, 1, 1.15)
+) |>
+  mutate(
+    mse = map_dbl(c_val, ~ mean((x_exp - .x)^2)),
+    mae = map_dbl(c_val, ~ mean(abs(x_exp - .x)))
+  ) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Because $E((X - c)^2) = \text{Var}(X) + (\mu - c)^2$, choosing the mean $c = 1$ minimizes squared error (`0.993` vs `1.08` at the median). Conversely, balancing probability `1/2` on each side of $c = \log(2) \approx 0.693$ minimizes absolute error (`0.69` vs `0.735` at the mean), which explains why the median resists long right-tail values that heavily penalize squared error.
+
+### Exercise 8
+
+Measure directly how sensitive sample SD, skewness, and excess kurtosis are to tiny heavy-tailed contamination compared with the median and median absolute deviation (MAD). Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` clean draws from $\text{Normal}(0, 1)$, creates a contaminated copy with the first three draws replaced by `50`, `80`, and `120` (`0.01%` of the sample), and compares sample mean, median, SD, MAD, skewness, and excess kurtosis across the two series, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-8
+#| echo: false
+learnr2::question(
+  "Measure directly how sensitive sample SD, skewness, and excess kurtosis are to tiny heavy-tailed contamination compared with the median and median absolute deviation (MAD). Replace the code in that chunk so that, with random seed 1, it simulates 30,000 clean draws from Normal(0, 1), creates a contaminated copy with the first three draws replaced by 50, 80, and 120 (0.01% of the sample), and compares sample mean, median, SD, MAD, skewness, and excess kurtosis across the two series, rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-8-answer
+#| echo: true
+set.seed(1)
+clean <- rnorm(30000, 0, 1)
+contam <- replace(clean, 1:3, c(50, 80, 120))
+
+tibble(
+  sample = c("Clean Normal(0, 1)", "With 3 Outliers (0.01%)"),
+  values = list(clean, contam)
+) |>
+  mutate(
+    mean = map_dbl(values, mean),
+    median = map_dbl(values, median),
+    sd = map_dbl(values, sd),
+    mad = map_dbl(values, mad),
+    skewness = map_dbl(values, ~ mean(((.x - mean(.x)) / sd(.x))^3)),
+    excess_kurtosis = map_dbl(values, ~ mean(((.x - mean(.x)) / sd(.x))^4) - 3)
+  ) |>
+  select(-values) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Corrupting just `3` out of `30,000` observations leaves both the median (`-0.004`) and Normal-rescaled MAD (`1.00`) unchanged to two decimal places, yet inflates the sample SD by `34%` (from `1.00` to `1.34`), leaps skewness from `0.008` to `33.1`, and explodes excess kurtosis from `-0.011` to `2,664`. Raising deviations to the third and fourth powers hands almost complete control of sample skewness and kurtosis to the single most extreme observation.
+
+### Exercise 9
+
+Check these same moment versus robust summaries on real geophysical measurements using R's built-in `quakes` dataset (`1,000` seismic events near Fiji). Replace the code in that chunk so that it summarizes `depth`, `mag`, and `stations` in `quakes` by their mean, median, SD, MAD, skewness, and excess kurtosis, rounded to `2` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-9
+#| echo: false
+learnr2::question(
+  "Check these same moment versus robust summaries on real geophysical measurements using R's built-in quakes dataset (1,000 seismic events near Fiji). Replace the code in that chunk so that it summarizes depth, mag, and stations in quakes by their mean, median, SD, MAD, skewness, and excess kurtosis, rounded to 2 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-9-answer
+#| echo: true
+quakes |>
+  pivot_longer(
+    c(depth, mag, stations),
+    names_to = "variable",
+    values_to = "value"
+  ) |>
+  summarize(
+    mean = mean(value),
+    median = median(value),
+    sd = sd(value),
+    mad = mad(value),
+    skewness = mean(((value - mean(value)) / sd(value))^3),
+    excess_kurtosis = mean(((value - mean(value)) / sd(value))^4) - 3,
+    .by = variable
+  ) |>
+  mutate(across(where(is.numeric), ~ round(.x, 2)))
+```
+
+###
+
+Station counts (`stations`) are right-skewed (`1.61`) and heavy-tailed (`2.67` excess kurtosis) because major earthquakes register across `100+` global seismographs, pulling the mean (`33.4`) well above the median (`27`) and the SD (`21.9`) well above the MAD (`14.8`). Focal `depth` shows negative excess kurtosis (`-1.60`) because Fiji's shallow crustal quakes and deep subduction-zone quakes split into two wide clusters with very few extreme tail outliers.
+
+### Exercise 10
+
+Quantify exactly how much of the fourth moment lives outside $\pm 3$ standard deviations across our five benchmark families. Replace the code in that chunk so that, with random seed `1`, it simulates and standardizes `30,000` draws from `Normal(0, 1)`, `Uniform(0, 1)`, `Exponential(1)`, `Poisson(4)`, and `Student-t(df = 5)` in that exact order and computes the percentage of observations with $|Z| > 2$, $|Z| > 3$, and $|Z| > 4$, plus the percentage of total $\sum Z_i^4$ contributed by observations with $|Z| > 3$, rounded to `2` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sample-moments-10
+#| echo: false
+learnr2::question(
+  "Quantify exactly how much of the fourth moment lives outside +-3 standard deviations across our five benchmark families. Replace the code in that chunk so that, with random seed 1, it simulates and standardizes 30,000 draws from Normal(0, 1), Uniform(0, 1), Exponential(1), Poisson(4), and Student-t(df = 5) in that exact order and computes the percentage of observations with |Z| > 2, |Z| > 3, and |Z| > 4, plus the percentage of total sum(Z^4) contributed by observations with |Z| > 3, rounded to 2 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-10-answer
+#| echo: true
+set.seed(1)
+sims <- list(
+  "Normal(0, 1)" = rnorm(30000, 0, 1),
+  "Uniform(0, 1)" = runif(30000, 0, 1),
+  "Exponential(1)" = rexp(30000, 1),
+  "Poisson(4)" = rpois(30000, 4),
+  "Student-t(df = 5)" = rt(30000, df = 5)
+)
+
+tibble(distribution = names(sims), raw = sims) |>
+  mutate(
+    z = map(raw, ~ (.x - mean(.x)) / sd(.x)),
+    pct_gt2 = map_dbl(z, ~ 100 * mean(abs(.x) > 2)),
+    pct_gt3 = map_dbl(z, ~ 100 * mean(abs(.x) > 3)),
+    pct_gt4 = map_dbl(z, ~ 100 * mean(abs(.x) > 4)),
+    tail_z4_share = map_dbl(z, ~ 100 * sum(.x[abs(.x) > 3]^4) / sum(.x^4))
+  ) |>
+  select(-raw, -z) |>
+  mutate(across(where(is.numeric), ~ round(.x, 2)))
+```
+
+###
+
+Standardized $\text{Unif}(0, 1)$ cuts off strictly at $\pm\sqrt{3} \approx \pm 1.73$ (`0%` beyond `2` SDs), and standard Normal puts only `0.26%` of draws beyond `3` SDs (`9.8%` of $\sum Z_i^4$). By contrast, the `1.83%` of $\text{Expo}(1)$ draws and `1.18%` of $t_5$ draws beyond `3` SDs generate `78.5%` and `73.9%` of their entire fourth moment—demonstrating that kurtosis measures *tail weight*, not center peakedness.
+
+### Exercise 11
+
+Make a rough plot comparing the standardized continuous densities on a common zero-mean, unit-variance scale before polishing. Replace the code in that chunk so that it evaluates the exact standardized densities (mean `0`, SD `1`) across a grid of `z` from `-4.5` to `4.5` for `Normal`, `Uniform`, `Exponential`, and `Student-t (df = 5)` and draws them as colored curves. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sample-moments-11
+#| echo: false
+learnr2::question(
+  "Make a rough plot comparing the standardized continuous densities on a common zero-mean, unit-variance scale before polishing. Replace the code in that chunk so that it evaluates the exact standardized densities (mean 0, SD 1) across a grid of z from -4.5 to 4.5 for Normal, Uniform, Exponential, and Student-t (df = 5) and draws them as colored curves. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-11-answer
+#| echo: true
+#| fig-alt: "Line plot of four standardized probability densities on z from -4.5 to 4.5 colored by family: Normal, Uniform, Exponential, and Student-t (df = 5). Uniform forms a flat rectangle between -1.73 and 1.73, Exponential spikes sharply at its left boundary z = -1 with a long right tail, and Student-t peaks higher than Normal at z = 0 while staying noticeably thicker past +-3."
+tibble(z = seq(-4.5, 4.5, length.out = 1001)) |>
+  mutate(
+    Normal = dnorm(z),
+    Uniform = dunif(z, min = -sqrt(3), max = sqrt(3)),
+    Exponential = if_else(z >= -1, exp(-(z + 1)), 0),
+    `Student-t (df = 5)` = sqrt(5 / 3) * dt(z * sqrt(5 / 3), df = 5)
+  ) |>
+  pivot_longer(-z, names_to = "distribution", values_to = "density") |>
+  ggplot(aes(x = z, y = density, color = distribution)) +
+  geom_line(linewidth = 0.9)
+```
+
+###
+
+Rescaling every family to mean `0` and variance `1` puts shape differences in plain sight: $\text{Unif}(-\sqrt{3}, \sqrt{3})$ drops straight to zero at $\pm 1.73$, shifted $\text{Expo}(1)$ starts abruptly at $z = -1$ and stretches far to the right, and unit-variance $t_5$ sits above the Normal bell curve both near $z = 0$ and out beyond $|z| = 3$ while dipping slightly inside the shoulders around $|z| \approx 1.5$.
+
+### Exercise 12
+
+Polish that standardized density comparison into a publication-ready chart highlighting skewness and tail weight. Add dashed vertical reference lines at $z = -3$ and $z = 3$, label each legend entry with its exact skewness and excess kurtosis, drop the y-axis label, ticks, and text, apply `theme_minimal()`, and include a descriptive title, a takeaway subtitle citing the `|Z| > 3` tail probabilities (`0%` Uniform, `0.27%` Normal, `1.17%` Student-$t_5$, `1.83%` Exponential), a clean x-axis title, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sample-moments-12
+#| echo: false
+learnr2::question(
+  "Polish that standardized density comparison into a publication-ready chart highlighting skewness and tail weight. Add dashed vertical reference lines at z = -3 and z = 3, label each legend entry with its exact skewness and excess kurtosis, drop the y-axis label, ticks, and text, apply theme_minimal(), and include a descriptive title, a takeaway subtitle citing the |Z| > 3 tail probabilities (0% Uniform, 0.27% Normal, 1.17% Student-t5, 1.83% Exponential), a clean x-axis title, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sample-moments-12-answer
+#| echo: true
+#| fig-alt: "Polished standardized density curves from -4.5 to 4.5 standard deviations for Uniform (skew 0, kurt -1.2), Normal (skew 0, kurt 0), Student-t df=5 (skew 0, kurt 6), and Exponential (skew 2, kurt 6), with dashed vertical markers at z = -3 and z = 3 and no y-axis. Beyond +-3 SDs, tail mass climbs from 0% for Uniform and 0.27% for Normal to 1.17% for Student-t5 and 1.83% for Exponential."
+tibble(z = seq(-4.5, 4.5, length.out = 1001)) |>
+  mutate(
+    `Uniform (skew 0, kurt -1.2)` = dunif(z, min = -sqrt(3), max = sqrt(3)),
+    `Normal (skew 0, kurt 0)` = dnorm(z),
+    `Student-t df = 5 (skew 0, kurt 6)` = sqrt(5 / 3) * dt(z * sqrt(5 / 3), df = 5),
+    `Exponential (skew 2, kurt 6)` = if_else(z >= -1, exp(-(z + 1)), 0)
+  ) |>
+  pivot_longer(-z, names_to = "family", values_to = "density") |>
+  mutate(
+    family = factor(
+      family,
+      levels = c(
+        "Uniform (skew 0, kurt -1.2)",
+        "Normal (skew 0, kurt 0)",
+        "Student-t df = 5 (skew 0, kurt 6)",
+        "Exponential (skew 2, kurt 6)"
+      )
+    )
+  ) |>
+  ggplot(aes(x = z, y = density, color = family)) +
+  geom_vline(xintercept = c(-3, 3), linetype = "dashed", color = "grey55") +
+  geom_line(linewidth = 1) +
+  scale_x_continuous(breaks = -4:4, labels = label_number(suffix = " SD")) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  ) +
+  labs(
+    title = "Standardized Density Shapes by Skewness and Excess Kurtosis",
+    subtitle = "Tail mass past +-3 SD climbs from 0% (Uniform) and 0.27% (Normal) to 1.17% (t5) and 1.83% (Exponential)",
+    x = "Standardized Value z = (X - mean) / SD",
+    y = NULL,
+    color = NULL,
+    caption = "Source: Analytical unit-variance densities (Blitzstein & Hwang, Chapter 6)"
+  )
+```
+
+###
+
+Equal mean, equal variance, and even equal excess kurtosis (`6` for both $t_5$ and $\text{Expo}(1)$) still allow radically different shapes: $t_5$ spreads heavy polynomial tails symmetrically on both sides of zero, whereas $\text{Expo}(1)$ packs all of its extreme values into a one-sided right tail.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare standardized moments, skewness, and tail kurtosis
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: sample-moments-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare standardized moments, skewness, and tail kurtosis In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4f81c2 (HEAD -> main, origin/main) Compare standardized moments, skewness, and tail kurtosis
+6e19b04 Load tidyverse and scales
+2c80d11 Initial commit
+```
+
+###
+
+Standardized third and fourth moments summarize asymmetry and tail weight cleanly, yet four numbers never determine a full probability distribution—motivating a function that packages *every* moment at once.
+
+## Moment generating functions and sums of independent variables
+
+The *moment generating function* (MGF) of $X$ is $M_X(t) = E(e^{tX})$, defined whenever that expectation is finite on an open interval $(-a, a)$ around `0`. When an MGF exists around `0`, its derivatives at zero extract every moment ($M_X^{(k)}(0) = E(X^k)$), its curve uniquely determines the distribution, and independent sums turn into simple products $M_{X+Y}(t) = M_X(t)M_Y(t)$—whereas heavy-tailed Lognormal variables reveal what breaks when $M_X(t) = \infty$ for all $t > 0$.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that simulates `30,000` draws from $\text{Expo}(1)$ with random seed `1` and compares the exact MGF $1 / (1 - t)$ (recording `Inf` when $t \ge 1$) against the sample average of $e^{tX}$ across `t = c(-1, -0.5, 0, 0.25, 0.5, 0.9, 1.05)`, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that simulates 30,000 draws from Expo(1) with random seed 1 and compares the exact MGF 1 / (1 - t) (recording Inf when t >= 1) against the sample average of exp(t * X) across t = c(-1, -0.5, 0, 0.25, 0.5, 0.9, 1.05), rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-1-answer
+#| echo: true
+set.seed(1)
+x <- rexp(30000, rate = 1)
+
+tibble(t = c(-1, -0.5, 0, 0.25, 0.5, 0.9, 1.05)) |>
+  mutate(
+    exact_mgf = if_else(t < 1, 1 / (1 - t), Inf),
+    sample_mgf = map_dbl(t, ~ mean(exp(.x * x)))
+  ) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Every MGF satisfies $M_X(0) = E(e^0) = 1$, and for $\text{Expo}(1)$ the sample average tracks $1/(1 - t)$ closely across `[-1, 0.5]`. Near $t = 0.9$ (`7.98` vs `10`) and past the convergence boundary $t = 1$ (`22.7` vs `Inf`), $\int_0^\infty e^{(t - 1)x}\,dx$ blows up because exponential tilting $e^{tx}$ overwhelms the $e^{-x}$ density tail.
+
+### Exercise 2
+
+Use the MGF as a moment-extractor via derivatives at $t = 0$, checking both $M_X'(0) = E(X)$ and $M_X''(0) - (M_X'(0))^2 = \text{Var}(X)$. Replace the code in that chunk so that it evaluates the closed-form MGFs of `Normal(2, 1.5^2)`, `Poisson(4)`, and `Exponential(rate = 2)` using centered finite differences around $t = 0$ with step `h = 1e-4` to compute $M'(0)$, exact mean, $M''(0)$, MGF-derived variance $M''(0) - (M'(0))^2$, and exact variance, rounded to `4` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-2
+#| echo: false
+learnr2::question(
+  "Use the MGF as a moment-extractor via derivatives at t = 0, checking both M'(0) = E(X) and M''(0) - (M'(0))^2 = Var(X). Replace the code in that chunk so that it evaluates the closed-form MGFs of Normal(2, 1.5^2), Poisson(4), and Exponential(rate = 2) using centered finite differences around t = 0 with step h = 1e-4 to compute M'(0), exact mean, M''(0), MGF-derived variance M''(0) - (M'(0))^2, and exact variance, rounded to 4 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-2-answer
+#| echo: true
+h <- 1e-4
+mgf_specs <- list(
+  "Normal(2, 1.5^2)" = list(
+    fn = function(t) exp(2 * t + 0.5 * 1.5^2 * t^2),
+    mu = 2,
+    var = 2.25
+  ),
+  "Poisson(4)" = list(
+    fn = function(t) exp(4 * (exp(t) - 1)),
+    mu = 4,
+    var = 4
+  ),
+  "Exponential(rate = 2)" = list(
+    fn = function(t) 2 / (2 - t),
+    mu = 0.5,
+    var = 0.25
+  )
+)
+
+tibble(distribution = names(mgf_specs), spec = mgf_specs) |>
+  mutate(
+    m1_zero = map_dbl(spec, ~ (.x$fn(h) - .x$fn(-h)) / (2 * h)),
+    exact_mean = map_dbl(spec, "mu"),
+    m2_zero = map_dbl(spec, ~ (.x$fn(h) - 2 * .x$fn(0) + .x$fn(-h)) / h^2),
+    mgf_var = m2_zero - m1_zero^2,
+    exact_var = map_dbl(spec, "var")
+  ) |>
+  select(-spec) |>
+  mutate(across(where(is.numeric), ~ round(.x, 4)))
+```
+
+###
+
+Taylor-expanding $e^{tX} = \sum_{k=0}^\infty X^k t^k / k!$ and taking expectations term by term gives $M_X(t) = \sum_{k=0}^\infty E(X^k) t^k / k!$, so differentiating at $t = 0$ picks off $M_X'(0) = E(X)$ and $M_X''(0) = E(X^2)$ (`6.25`, `20`, and `0.5`). Subtracting $(M_X'(0))^2$ recovers the exact variances (`2.25`, `4`, and `0.25`) without evaluating separate integrals or infinite series.
+
+### Exercise 3
+
+Verify the product rule $M_{X+Y}(t) = M_X(t)M_Y(t)$ numerically for a sum of independent **Poisson** variables. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` independent pairs $X \sim \text{Pois}(2.5)$ and $Y \sim \text{Pois}(4.5)$ and compares $M_X(t)M_Y(t)$, the exact $\text{Pois}(7)$ MGF $\exp(7(e^t - 1))$, and the sample MGF of $X + Y$ across `t = seq(-0.6, 0.6, by = 0.2)`, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-3
+#| echo: false
+learnr2::question(
+  "Verify the product rule M_{X+Y}(t) = M_X(t) M_Y(t) numerically for a sum of independent Poisson variables. Replace the code in that chunk so that, with random seed 1, it simulates 30,000 independent pairs X ~ Pois(2.5) and Y ~ Pois(4.5) and compares M_X(t) * M_Y(t), the exact Pois(7) MGF exp(7 * (exp(t) - 1)), and the sample MGF of X + Y across t = seq(-0.6, 0.6, by = 0.2), rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-3-answer
+#| echo: true
+set.seed(1)
+x_p <- rpois(30000, 2.5)
+y_p <- rpois(30000, 4.5)
+
+tibble(t = seq(-0.6, 0.6, by = 0.2)) |>
+  mutate(
+    prod_mgf = exp(2.5 * (exp(t) - 1)) * exp(4.5 * (exp(t) - 1)),
+    pois7_mgf = exp(7 * (exp(t) - 1)),
+    sample_sum_mgf = map_dbl(t, ~ mean(exp(.x * (x_p + y_p))))
+  ) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Because $X$ and $Y$ are independent, $E(e^{t(X+Y)}) = E(e^{tX})E(e^{tY}) = e^{2.5(e^t - 1)}e^{4.5(e^t - 1)} = e^{7(e^t - 1)}$, matching the $\text{Pois}(7)$ MGF identically across every $t$. By the MGF uniqueness theorem, matching MGFs on an open interval around `0` proves $X + Y \sim \text{Pois}(7)$ without computing a discrete convolution sum.
+
+### Exercise 4
+
+Check the same MGF product rule for a sum of independent **Normal** random variables. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` independent pairs $X \sim \mathcal{N}(\mu = 1, \sigma = 2)$ and $Y \sim \mathcal{N}(\mu = 3, \sigma = 1.5)$ and compares $M_X(t)M_Y(t)$, the exact $\mathcal{N}(\mu = 4, \sigma = 2.5)$ MGF, and the sample MGF of $X + Y$ across `t = seq(-0.5, 0.5, by = 0.25)`, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-4
+#| echo: false
+learnr2::question(
+  "Check the same MGF product rule for a sum of independent Normal random variables. Replace the code in that chunk so that, with random seed 1, it simulates 30,000 independent pairs X ~ Normal(mean = 1, sd = 2) and Y ~ Normal(mean = 3, sd = 1.5) and compares M_X(t) * M_Y(t), the exact Normal(mean = 4, sd = 2.5) MGF, and the sample MGF of X + Y across t = seq(-0.5, 0.5, by = 0.25), rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-4-answer
+#| echo: true
+set.seed(1)
+x_n <- rnorm(30000, mean = 1, sd = 2)
+y_n <- rnorm(30000, mean = 3, sd = 1.5)
+
+tibble(t = seq(-0.5, 0.5, by = 0.25)) |>
+  mutate(
+    prod_mgf = exp(1 * t + 0.5 * 4 * t^2) * exp(3 * t + 0.5 * 2.25 * t^2),
+    norm_sum_mgf = exp(4 * t + 0.5 * 6.25 * t^2),
+    sample_sum_mgf = map_dbl(t, ~ mean(exp(.x * (x_n + y_n))))
+  ) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Multiplying $\exp(\mu_1 t + \frac{1}{2}\sigma_1^2 t^2)$ by $\exp(\mu_2 t + \frac{1}{2}\sigma_2^2 t^2)$ adds the linear terms ($\mu_1 + \mu_2 = 4$) and adds the *variances* ($\sigma_1^2 + \sigma_2^2 = 4 + 2.25 = 6.25$, giving $\sigma = 2.5$), proving closure of the Normal family under independent addition.
+
+### Exercise 5
+
+Verify how summing independent **Exponential** waiting times produces a **Gamma** distribution through its MGF. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` sums of three independent $\text{Expo}(\text{rate} = 2)$ variables $S = X_1 + X_2 + X_3$ and compares $(M_X(t))^3 = (2 / (2 - t))^3$, the exact $\text{Gamma}(\text{shape} = 3, \text{rate} = 2)$ MGF $(1 - t / 2)^{-3}$, and the sample MGF of $S$ across `t = c(-1, -0.5, 0, 0.5, 1, 1.5)`, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-5
+#| echo: false
+learnr2::question(
+  "Verify how summing independent Exponential waiting times produces a Gamma distribution through its MGF. Replace the code in that chunk so that, with random seed 1, it simulates 30,000 sums of three independent Expo(rate = 2) variables S = X_1 + X_2 + X_3 and compares (M_X(t))^3 = (2 / (2 - t))^3, the exact Gamma(shape = 3, rate = 2) MGF (1 - t / 2)^(-3), and the sample MGF of S across t = c(-1, -0.5, 0, 0.5, 1, 1.5), rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-5-answer
+#| echo: true
+set.seed(1)
+s_gamma <- rexp(30000, rate = 2) + rexp(30000, rate = 2) + rexp(30000, rate = 2)
+
+tibble(t = c(-1, -0.5, 0, 0.5, 1, 1.5)) |>
+  mutate(
+    prod_mgf = (2 / (2 - t))^3,
+    gamma_mgf = (1 - t / 2)^(-3),
+    sample_sum_mgf = map_dbl(t, ~ mean(exp(.x * s_gamma)))
+  ) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Unlike Poisson and Normal sums that stay inside the same one- or two-parameter family, adding `3` independent $\text{Expo}(2)$ interarrival times raises $(1 - t/2)^{-1}$ to the third power, identifying the total wait until the third arrival as $\text{Gamma}(3, 2)$ for every $t < 2$. Near $t = 1.5$ (`49.2` vs `64`), finite-sample variance climbs rapidly as $t$ nears the pole at $t = 2$.
+
+### Exercise 6
+
+See why independence is indispensable in $M_{X+Y}(t) = M_X(t)M_Y(t)$—and how MGFs act as distribution fingerprints—by contrasting $X_1 + X_2$ against $2X_1$ for $X_1, X_2 \stackrel{\text{iid}}{\sim} \text{Expo}(1)$. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` independent pairs $X_1, X_2 \sim \text{Expo}(1)$ and compares the independent sum's exact MGF $(1 - t)^{-2}$ and sample MGF against the doubled variable's exact MGF $M_{2X_1}(t) = (1 - 2t)^{-1}$ and sample MGF across `t = c(-1, -0.5, 0.25, 0.45)`, rounded to `3` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-6
+#| echo: false
+learnr2::question(
+  "See why independence is indispensable in M_{X+Y}(t) = M_X(t) M_Y(t)—and how MGFs act as distribution fingerprints—by contrasting X_1 + X_2 against 2 * X_1 for X_1, X_2 iid Expo(1). Replace the code in that chunk so that, with random seed 1, it simulates 30,000 independent pairs X_1, X_2 ~ Expo(1) and compares the independent sum's exact MGF (1 - t)^(-2) and sample MGF against the doubled variable's exact MGF M_{2X_1}(t) = (1 - 2t)^(-1) and sample MGF across t = c(-1, -0.5, 0.25, 0.45), rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-6-answer
+#| echo: true
+set.seed(1)
+x1 <- rexp(30000, rate = 1)
+x2 <- rexp(30000, rate = 1)
+
+tibble(t = c(-1, -0.5, 0.25, 0.45)) |>
+  mutate(
+    indep_exact = (1 - t)^(-2),
+    indep_sample = map_dbl(t, ~ mean(exp(.x * (x1 + x2)))),
+    dep_exact = (1 - 2 * t)^(-1),
+    dep_sample = map_dbl(t, ~ mean(exp(.x * (2 * x1))))
+  ) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Both $X_1 + X_2 \sim \text{Gamma}(2, 1)$ and $2X_1 \sim \text{Expo}(1/2)$ have exact mean `2`, yet their MGFs separate everywhere except $t = 0$ (`3.31` vs `10` at $t = 0.45$) and even have different convergence domains ($t < 1$ vs $t < 0.5$). Adding two independent waits averages out extremes (`Var = 2`), whereas doubling a single wait doubles extremes (`Var = 4`).
+
+### Exercise 7
+
+Turn to the **Lognormal** distribution $X = e^Z$ with $Z \sim \mathcal{N}(0, 1)$, where clever use of the Normal MGF yields every positive moment $E(X^k) = E(e^{kZ}) = M_Z(k) = e^{k^2 / 2}$. Replace the code in that chunk so that, with random seed `1`, it simulates `30,000` draws of $X = e^Z$ ($Z \sim \mathcal{N}(0, 1)$) and compares the exact integer moment $e^{k^2 / 2}$ against the sample moment for orders `k = 1` through `4`, rounded to `2` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-7
+#| echo: false
+learnr2::question(
+  "Turn to the Lognormal distribution X = exp(Z) with Z ~ Normal(0, 1), where clever use of the Normal MGF yields every positive moment E(X^k) = E(exp(k * Z)) = M_Z(k) = exp(k^2 / 2). Replace the code in that chunk so that, with random seed 1, it simulates 30,000 draws of X = exp(Z) (Z ~ Normal(0, 1)) and compares the exact integer moment exp(k^2 / 2) against the sample moment for orders k = 1 through 4, rounded to 2 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-7-answer
+#| echo: true
+set.seed(1)
+x_ln <- exp(rnorm(30000, mean = 0, sd = 1))
+
+tibble(
+  k = 1:4,
+  exact_moment = exp(k^2 / 2),
+  sample_moment = map_dbl(k, ~ mean(x_ln^.x))
+) |>
+  mutate(across(-k, ~ round(.x, 2)))
+```
+
+###
+
+Every integer moment $E(X^k) = e^{k^2 / 2}$ is finite (`1.65`, `7.39`, `90.0`, and `2,981`), yet super-exponential $e^{k^2 / 2}$ growth makes `30,000` simulated draws underestimate $E(X^4) \approx 2{,}981$ by more than half (`1,423`). Most of $E(X^4)$ comes from ultra-rare Normal draws near $Z \approx 4$, which occur roughly `3` times in `100,000` trials.
+
+### Exercise 8
+
+Discover why the Lognormal MGF $M_X(t) = \int_0^\infty e^{tx} f(x)\,dx$ fails to exist at *every* $t > 0$ despite having finite moments of all orders. Replace the code in that chunk with an eight-row table across `x = c(1, 5, 25, 50, 100, 150, 200, 250)` showing the standard Lognormal density $f(x)$, the exponential factor $e^{0.1x}$, and their product $e^{0.1x} f(x)$ inside $M_X(0.1)$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-8
+#| echo: false
+learnr2::question(
+  "Discover why the Lognormal MGF M_X(t) = integral of exp(t * x) * f(x) dx fails to exist at every t > 0 despite having finite moments of all orders. Replace the code in that chunk with an eight-row table across x = c(1, 5, 25, 50, 100, 150, 200, 250) showing the standard Lognormal density f(x), the exponential factor exp(0.1 * x), and their product exp(0.1 * x) * f(x) inside M_X(0.1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-8-answer
+#| echo: true
+tibble(x = c(1, 5, 25, 50, 100, 150, 200, 250)) |>
+  mutate(
+    lognorm_pdf = dlnorm(x, meanlog = 0, sdlog = 1),
+    exp_0.1x = exp(0.1 * x),
+    integrand = exp_0.1x * lognorm_pdf
+  )
+```
+
+###
+
+Up to $x = 50$, the integrand looks deceptively tame—shrinking from `0.441` down to `0.000563`—before reversing course and surging to `0.776` at $x = 200$ and `27.6` at $x = 250$ on its way to $+\infty$. For any $t > 0$, linear growth $tx$ eventually overwhelms $-(\log x)^2 / 2$, so $M_X(t) = \infty$ for all $t > 0$ and the MGF uniqueness theorem no longer protects the Lognormal distribution.
+
+### Exercise 9
+
+Test Chris Heyde's classic counterexample: a second valid density $g(x) = f(x)(1 + \sin(2\pi \log x))$ on $(0, \infty)$ that is visibly different from the standard Lognormal density $f(x)$ yet has the *exact same* positive integer moments! Replace the code in that chunk so that it numerically integrates $\int_0^\infty x^k f(x)\,dx$ and $\int_0^\infty x^k g(x)\,dx$ for `k = 0` through `4` alongside $e^{k^2 / 2}$ and reports the absolute difference between the two integrals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-9
+#| echo: false
+learnr2::question(
+  "Test Chris Heyde's classic counterexample: a second valid density g(x) = f(x) * (1 + sin(2 * pi * log(x))) on (0, Inf) that is visibly different from the standard Lognormal density f(x) yet has the exact same positive integer moments! Replace the code in that chunk so that it numerically integrates x^k * f(x) and x^k * g(x) from 0 to Inf for k = 0 through 4 alongside exp(k^2 / 2) and reports the absolute difference between the two integrals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-9-answer
+#| echo: true
+f_ln <- function(x) dlnorm(x, meanlog = 0, sdlog = 1)
+g_ln <- function(x) f_ln(x) * (1 + sin(2 * pi * log(x)))
+
+tibble(k = 0:4) |>
+  mutate(
+    exact_formula = exp(k^2 / 2),
+    f_integral = map_dbl(
+      k,
+      ~ integrate(function(x) x^.x * f_ln(x), 0, Inf, subdivisions = 2000L, rel.tol = 1e-10)$value
+    ),
+    g_integral = map_dbl(
+      k,
+      ~ integrate(function(x) x^.x * g_ln(x), 0, Inf, subdivisions = 2000L, rel.tol = 1e-10)$value
+    ),
+    abs_diff = abs(f_integral - g_integral)
+  )
+```
+
+###
+
+Both $f(x)$ and $g(x)$ integrate to `1` (`k = 0`) and share identical moments `1.65`, `7.39`, `90.0`, and `2,981` down to quadrature precision ($10^{-15}$ to $10^{-9}$)—in fact for *every* integer $k \ge 1$. Substituting $z = \log x$ turns $\int_0^\infty x^k f(x)\sin(2\pi \log x)\,dx$ into $e^{k^2/2} (2\pi)^{-1/2} \int_{-\infty}^\infty e^{-u^2/2}\sin(2\pi(u + k))\,du$, which equals zero for every integer $k$ because $\sin(2\pi(u + k)) = \sin(2\pi u)$ is odd around $u = 0$.
+
+### Exercise 10
+
+Confirm that $f(x)$ and $g(x)$ assign genuinely different probabilities to concrete intervals despite sharing every positive integer moment. Replace the code in that chunk so that it integrates both $f(x)$ and $g(x)$ across four intervals partitioning $(0, \infty)$—`(0, 1]`, `(1, exp(0.5)]`, `(exp(0.5), exp(1)]`, and `(exp(1), Inf)`—and reports each interval's Lognormal probability, perturbed-twin probability, and difference, rounded to `4` decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mgf-and-sums-10
+#| echo: false
+learnr2::question(
+  "Confirm that f(x) and g(x) assign genuinely different probabilities to concrete intervals despite sharing every positive integer moment. Replace the code in that chunk so that it integrates both f(x) and g(x) across four intervals partitioning (0, Inf)—(0, 1], (1, exp(0.5)], (exp(0.5), exp(1)], and (exp(1), Inf)—and reports each interval's Lognormal probability, perturbed-twin probability, and difference, rounded to 4 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-10-answer
+#| echo: true
+f_ln <- function(x) dlnorm(x, meanlog = 0, sdlog = 1)
+g_ln <- function(x) f_ln(x) * (1 + sin(2 * pi * log(x)))
+
+tibble(
+  interval = c("(0, 1]", "(1, exp(0.5)]", "(exp(0.5), exp(1)]", "(exp(1), Inf)"),
+  lo = c(0, 1, exp(0.5), exp(1)),
+  hi = c(1, exp(0.5), exp(1), Inf)
+) |>
+  mutate(
+    prob_lognormal = map2_dbl(lo, hi, ~ integrate(f_ln, .x, .y)$value),
+    prob_perturbed = map2_dbl(lo, hi, ~ integrate(g_ln, .x, .y)$value),
+    diff = prob_perturbed - prob_lognormal
+  ) |>
+  select(-lo, -hi) |>
+  mutate(across(where(is.numeric), ~ round(.x, 4)))
+```
+
+###
+
+On $(1, e^{0.5}] \approx (1, 1.65]$, where $\sin(2\pi \log x) \ge 0$, the perturbed distribution puts `31.4%` of its probability mass versus only `19.2%` for the Lognormal (`+12.2` percentage points), then compensates on $(e^{0.5}, e] \approx (1.65, 2.72]$ by dropping to `5.43%` versus `15.0%`. Knowing every moment $E(X^k)$ for $k = 1, 2, 3, \dots$ still leaves over `12` percentage points of probability free to slosh between adjacent intervals when the MGF diverges.
+
+### Exercise 11
+
+Make a rough plot comparing the standard Lognormal density $f(x)$ and its moment-identical twin $g(x) = f(x)(1 + \sin(2\pi \log x))$ before polishing. Replace the code in that chunk so that it evaluates both densities across `1,500` evenly spaced points from `x = 0.01` to `x = 4` and plots them as colored curves. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mgf-and-sums-11
+#| echo: false
+learnr2::question(
+  "Make a rough plot comparing the standard Lognormal density f(x) and its moment-identical twin g(x) = f(x) * (1 + sin(2 * pi * log(x))) before polishing. Replace the code in that chunk so that it evaluates both densities across 1,500 evenly spaced points from x = 0.01 to x = 4 and plots them as colored curves. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-11-answer
+#| echo: true
+#| fig-alt: "Line plot on x from 0.01 to 4 comparing the smooth unimodal standard Lognormal density f(x) against the oscillating density g(x) = f(x) * (1 + sin(2 * pi * log(x))). While f(x) rises smoothly to a single peak near x = 0.37, g(x) ripples rapidly near zero, hits zero repeatedly near x = 0.29, 0.78, and 2.12, and surges nearly twice as high as f(x) near x = 0.47 and x = 1.28."
+tibble(x = seq(0.01, 4, length.out = 1500)) |>
+  mutate(
+    `Lognormal f(x)` = dlnorm(x, meanlog = 0, sdlog = 1),
+    `Perturbed Twin g(x)` = `Lognormal f(x)` * (1 + sin(2 * pi * log(x)))
+  ) |>
+  pivot_longer(-x, names_to = "distribution", values_to = "density") |>
+  ggplot(aes(x = x, y = density, color = distribution)) +
+  geom_line(linewidth = 0.9)
+```
+
+###
+
+Because $1 + \sin(2\pi \log x)$ varies between `0` and `2`, the twin density $g(x)$ weaves endlessly between zero and the upper envelope $2f(x)$—packing rapid oscillations near $x = 0$ and wide waves further out in exact balance so every polynomial weight $x^k$ integrates to $e^{k^2 / 2}$.
+
+### Exercise 12
+
+Polish that density comparison into a finished graphic illustrating the Lognormal moment problem. Add a subtle dotted `2f(x)` upper-envelope curve, drop the y-axis label, ticks, and text, apply `theme_minimal()`, and include a clear title, a takeaway subtitle citing the shared exact moments (`1.65`, `7.39`, `90.0`, and `2,981` for $k = 1\text{--}4$), a human-readable x-axis title, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mgf-and-sums-12
+#| echo: false
+learnr2::question(
+  "Polish that density comparison into a finished graphic illustrating the Lognormal moment problem. Add a subtle dotted 2 * f(x) upper-envelope curve, drop the y-axis label, ticks, and text, apply theme_minimal(), and include a clear title, a takeaway subtitle citing the shared exact moments (1.65, 7.39, 90.0, and 2,981 for k = 1..4), a human-readable x-axis title, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mgf-and-sums-12-answer
+#| echo: true
+#| fig-alt: "Polished density comparison on x from 0.01 to 4 showing the smooth standard Lognormal density f(x), the oscillating density g(x) = f(x) * (1 + sin(2 * pi * log(x))), and a dotted upper envelope 2 * f(x), with no y-axis. Despite g(x) dropping to zero at x = 0.29, 0.78, and 2.12 and peaking nearly twice as high as f(x), both distributions share every exact integer moment exp(k^2 / 2), including 1.65, 7.39, 90.0, and 2,981."
+base_grid <- tibble(x = seq(0.01, 4, length.out = 1800)) |>
+  mutate(
+    f = dlnorm(x, meanlog = 0, sdlog = 1),
+    g = f * (1 + sin(2 * pi * log(x))),
+    env = 2 * f
+  )
+
+base_grid |>
+  select(
+    x,
+    `Standard Lognormal f(x)` = f,
+    `Moment-Identical Twin g(x)` = g
+  ) |>
+  pivot_longer(-x, names_to = "density_name", values_to = "density") |>
+  ggplot(aes(x = x, y = density, color = density_name)) +
+  geom_line(
+    data = base_grid,
+    aes(x = x, y = env),
+    inherit.aes = FALSE,
+    linetype = "dotted",
+    color = "grey50",
+    linewidth = 0.7
+  ) +
+  geom_line(linewidth = 1) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  ) +
+  labs(
+    title = "Two Distinct Positive Densities Sharing Every Integer Moment",
+    subtitle = "Both f(x) and f(x)[1 + sin(2*pi*log x)] have exact moments exp(k^2/2): 1.65, 7.39, 90.0, and 2,981 (k = 1..4)",
+    x = "Outcome Value x",
+    y = NULL,
+    color = NULL,
+    caption = "Source: Heyde (1963) Lognormal counterexample, with dotted 2f(x) upper envelope"
+  )
+```
+
+###
+
+Whenever $M_X(t)$ is finite on $(-a, a)$ around zero, a distribution's moments lock its density in place uniquely. Once heavy tails break $M_X(t)$ for $t > 0$, even the full infinite sequence $E(X), E(X^2), E(X^3), \dots$ cannot tell smooth $f(x)$ apart from oscillating $g(x)$.
+
+## Summary
+
+This tutorial covered Chapter 6: Moments from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how raw, central, and standardized moments summarize location, spread, skewness, and tail kurtosis, why heavy-tailed outliers distort sample SD, skewness, and kurtosis while leaving the median and MAD stable, how moment generating functions extract moments at $t = 0$ and turn sums of independent Poisson, Normal, and Exponential variables into products, and why finite moments fail to uniquely determine the Lognormal distribution.
+
+For exact parameterizations of R's Lognormal, Gamma, Student-$t$, Normal, and Poisson distribution functions, consult the [**stats** `Distributions` reference](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Distributions.html). To read the original short proof constructing distinct densities with identical Lognormal moments, see C. C. Heyde's 1963 note [*On a Property of the Lognormal Distribution*](https://doi.org/10.1111/j.2517-6161.1963.tb00521.x), and for a lively demonstration that kurtosis measures tail extremity rather than center peakedness, see Peter H. Westfall's 2014 article [*Kurtosis as Peakedness, 1905–2014. R.I.P.*](https://pmc.ncbi.nlm.nih.gov/articles/PMC4321753/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/moments/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto analysis compares standardized skewness, excess kurtosis, and outlier robustness across canonical probability families and demonstrates both the MGF product law for independent sums and Heyde's Lognormal twin density.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/moments/`.
+
+###
+
+Chapter 7 extends single-variable moments and MGFs to joint, marginal, and conditional distributions, introducing covariance, correlation, and the Multinomial and Multivariate Normal families.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "moments")
+```

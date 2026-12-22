@@ -1,0 +1,1207 @@
+---
+title: "Continuous Random Variables"
+subtitle: "Probability density functions, Universality of the Uniform, Exponential memorylessness, and Normal standardization."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 5
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 5: Continuous Random Variables from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how probability density functions assign probability through integrated area, how Universality of the Uniform maps uniform draws into any continuous distribution and back, why the Exponential distribution is uniquely memoryless among continuous lifetimes, and how Normal standardization unifies bell-shaped measurements.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `continuous-variables`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Continuous Random Variables"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named continuous-variables. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Continuous Random Variables\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+A continuous random variable can take any real value in an interval, so its cumulative distribution function $F(x) = P(X \le x)$ rises smoothly without jumps. Because there are no jumps, the probability of hitting any single exact real number is zero, $P(X = x) = 0$.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+```
+
+###
+
+Base R pairs every standard continuous family with four matched routines for its density, cumulative distribution, quantile inverse, and random simulation. Combining those exact analytical curves with **tidyverse** pipelines lets you check every continuous theorem against Monte Carlo draws.
+
+## Densities, uniform variables, and universality of the uniform
+
+For a continuous random variable $X$ with probability density function (PDF) $f$, probability lives in integrals over intervals, $P(a \le X \le b) = \int_a^b f(x)\,dx = F(b) - F(a)$, rather than at isolated points. This section explores what density height means, how the Uniform distribution scales and conditions on subintervals, and how Universality of the Uniform converts $\text{Unif}(0, 1)$ draws into any continuous distribution and back.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that builds a table for half-widths `h` equal to `1`, `0.5`, `0.1`, `0.01`, `0.001`, and `0` around $x = 2$, showing interval `width` ($2h$), exact interval probability $P(2 - h \le X \le 2 + h)$ and probability-to-width ratio for $\text{Unif}(0, 5)$, and the same probability and ratio for a variable on $[0, 5]$ with cubic CDF $F(x) = (x / 5)^3$ (returning `NA` for ratios when `width` is `0`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that builds a table for half-widths h equal to 1, 0.5, 0.1, 0.01, 0.001, and 0 around x = 2, showing interval width (2h), exact interval probability P(2 - h <= X <= 2 + h) and probability-to-width ratio for Unif(0, 5), and the same probability and ratio for a variable on [0, 5] with cubic CDF F(x) = (x / 5)^3 (returning NA for ratios when width is 0). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-1-answer
+#| echo: true
+tibble(h = c(1, 0.5, 0.1, 0.01, 0.001, 0)) |>
+  mutate(
+    width = 2 * h,
+    unif_prob = punif(2 + h, 0, 5) - punif(2 - h, 0, 5),
+    unif_ratio = if_else(width > 0, unif_prob / width, NA_real_),
+    cubic_prob = ((2 + h) / 5)^3 - ((2 - h) / 5)^3,
+    cubic_ratio = if_else(width > 0, cubic_prob / width, NA_real_)
+  )
+```
+
+###
+
+As `h` shrinks to `0`, both `unif_prob` and `cubic_prob` vanish to `0`, confirming that $P(X = 2) = 0$ and that endpoints never affect continuous interval probabilities. Dividing probability by interval width `2h` converges to the derivative $f(2) = F'(2)$, equal to `0.200` for $\text{Unif}(0, 5)$ and $3(2^2)/125 = 0.0960$ for the cubic CDF.
+
+### Exercise 2
+
+Because a PDF $f(x)$ measures probability *per unit length* rather than probability itself, $f(x)$ can exceed `1` on narrow intervals so long as $\int_{-\infty}^{\infty} f(x)\,dx = 1$. Replace the code in that chunk so that, with random seed `1` and `20,000` simulated draws each for $\text{Unif}(0, 0.25)$ and $\text{Unif}(0, 10)$, it summarizes `pdf_height` at the midpoint, `total_area` over the support, `exact_mean`, `sim_mean`, `exact_var`, and `sim_var`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-2
+#| echo: false
+learnr2::question(
+  "Because a PDF f(x) measures probability per unit length rather than probability itself, f(x) can exceed 1 on narrow intervals so long as its integral over the real line equals 1. Replace the code in that chunk so that, with random seed 1 and 20,000 simulated draws each for Unif(0, 0.25) and Unif(0, 10), it summarizes pdf_height at the midpoint, total_area over the support, exact_mean, sim_mean, exact_var, and sim_var. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-2-answer
+#| echo: true
+set.seed(1)
+tibble(
+  dist = c("Unif(0, 0.25)", "Unif(0, 10)"),
+  a = c(0, 0),
+  b = c(0.25, 10)
+) |>
+  rowwise() |>
+  mutate(
+    draws = list(runif(20000, min = a, max = b)),
+    pdf_height = dunif((a + b) / 2, min = a, max = b),
+    total_area = pdf_height * (b - a),
+    exact_mean = (a + b) / 2,
+    sim_mean = mean(draws),
+    exact_var = (b - a)^2 / 12,
+    sim_var = var(draws)
+  ) |>
+  ungroup() |>
+  select(-draws, -a, -b)
+```
+
+###
+
+On $[0, 0.25]$, the constant density height is `4`, four times larger than `1`, yet multiplying height `4` by width `0.25` yields `total_area` equal to `1`. Across both intervals, simulated means (`0.125` and `4.98`) and variances (`0.00525` and `8.26`) closely match the Uniform formulas $(a + b) / 2$ and $(b - a)^2 / 12$.
+
+### Exercise 3
+
+Every Uniform variable is a linear location-scale shift of a standard Uniform: if $U \sim \text{Unif}(0, 1)$ and $a < b$, then $X = a + (b - a)U \sim \text{Unif}(a, b)$. Replace the code in that chunk to draw `20,000` values of $U \sim \text{Unif}(0, 1)$ with random seed `1`, transform them linearly into bus arrival times `bus_min` on $[-5, 15]$ minutes relative to schedule, and summarize sample size `n`, `prob_early` ($X \le 0$), `prob_0_to_5` ($0 \le X \le 5$), `prob_after_10` ($X \ge 10$), `sim_mean`, `sim_sd`, and `exact_sd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-3
+#| echo: false
+learnr2::question(
+  "Every Uniform variable is a linear location-scale shift of a standard Uniform: if U ~ Unif(0, 1) and a < b, then X = a + (b - a)U ~ Unif(a, b). Replace the code in that chunk to draw 20,000 values of U ~ Unif(0, 1) with random seed 1, transform them linearly into bus arrival times bus_min on [-5, 15] minutes relative to schedule, and summarize sample size n, prob_early (X <= 0), prob_0_to_5 (0 <= X <= 5), prob_after_10 (X >= 10), sim_mean, sim_sd, and exact_sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-3-answer
+#| echo: true
+set.seed(1)
+tibble(u = runif(20000)) |>
+  mutate(bus_min = -5 + 20 * u) |>
+  summarize(
+    n = n(),
+    prob_early = mean(bus_min <= 0),
+    prob_0_to_5 = mean(bus_min >= 0 & bus_min <= 5),
+    prob_after_10 = mean(bus_min >= 10),
+    sim_mean = mean(bus_min),
+    sim_sd = sd(bus_min),
+    exact_sd = 20 / sqrt(12)
+  )
+```
+
+###
+
+Under $\text{Unif}(-5, 15)$, probability on any subinterval is proportional to its length divided by total length `20`, so all three five-minute windows carry exact probability $5 / 20 = 0.25$ (simulated `0.249`, `0.253`, and `0.252`). Shifting by `-5` centers the mean at `5.00` minutes without altering the spread $20 / \sqrt{12} = 5.77$ minutes.
+
+### Exercise 4
+
+Conditioning a Uniform variable $X \sim \text{Unif}(a, b)$ on landing inside a subinterval $[c, d] \subseteq [a, b]$ yields another Uniform distribution, $X \mid (c \le X \le d) \sim \text{Unif}(c, d)$. Replace the code in that chunk so that, starting from the same `20,000` bus arrivals on $[-5, 15]$ with random seed `1`, it keeps only riders for whom the bus has not arrived by scheduled time `0` (`bus_min > 0`) and summarizes `n_late`, the 25th, 50th, and 75th percentiles, `sim_mean`, `exact_mean` (`7.5`), `sim_sd`, and `exact_sd` ($15 / \sqrt{12}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-4
+#| echo: false
+learnr2::question(
+  "Conditioning a Uniform variable X ~ Unif(a, b) on landing inside a subinterval [c, d] of [a, b] yields another Uniform distribution, X | (c <= X <= d) ~ Unif(c, d). Replace the code in that chunk so that, starting from the same 20,000 bus arrivals on [-5, 15] with random seed 1, it keeps only riders for whom the bus has not arrived by scheduled time 0 (bus_min > 0) and summarizes n_late, the 25th, 50th, and 75th percentiles, sim_mean, exact_mean (7.5), sim_sd, and exact_sd (15 / sqrt(12)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-4-answer
+#| echo: true
+set.seed(1)
+tibble(u = runif(20000)) |>
+  mutate(bus_min = -5 + 20 * u) |>
+  filter(bus_min > 0) |>
+  summarize(
+    n_late = n(),
+    q25 = quantile(bus_min, 0.25),
+    median_wait = median(bus_min),
+    q75 = quantile(bus_min, 0.75),
+    sim_mean = mean(bus_min),
+    exact_mean = 7.5,
+    sim_sd = sd(bus_min),
+    exact_sd = 15 / sqrt(12)
+  )
+```
+
+###
+
+Restricting to `bus_min > 0` retains `15,012` draws whose quartiles (`3.73`, `7.49`, `11.3`), mean (`7.50`), and standard deviation (`4.36`) match exact $\text{Unif}(0, 15)$ values (`3.75`, `7.50`, `11.25`, and `4.33`). Renormalizing a flat density over $[0, 15]$ keeps the conditional density completely flat on the remaining subinterval.
+
+### Exercise 5
+
+**Universality of the Uniform** (Part 1, also called the Probability Integral Transform) states that for any continuous strictly increasing CDF $F$ and $U \sim \text{Unif}(0, 1)$, the random variable $X = F^{-1}(U)$ has CDF $F$ because $P(F^{-1}(U) \le x) = P(U \le F(x)) = F(x)$. For $\text{Exp}(\lambda)$ with $F(x) = 1 - e^{-\lambda x}$, solving $u = 1 - e^{-\lambda x}$ gives $F^{-1}(u) = -\ln(1 - u) / \lambda$.
+
+Replace the code in that chunk to draw `20,000` values of $U \sim \text{Unif}(0, 1)$ with random seed `1`, transform them via $-\ln(1 - U) / 0.5$ to simulate $\text{Exp}(0.5)$ without calling an Exponential random generator, and compare `simulated` versus `exact` values and `abs_diff` for the `"Mean"`, `"Variance"`, `"Median"`, and `"90th Percentile"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-5
+#| echo: false
+learnr2::question(
+  "Universality of the Uniform (Part 1, also called the Probability Integral Transform) states that for any continuous strictly increasing CDF F and U ~ Unif(0, 1), the random variable X = F^-1(U) has CDF F because P(F^-1(U) <= x) = P(U <= F(x)) = F(x). For Exp(lambda) with F(x) = 1 - exp(-lambda * x), solving u = 1 - exp(-lambda * x) gives F^-1(u) = -ln(1 - u) / lambda. Replace the code in that chunk to draw 20,000 values of U ~ Unif(0, 1) with random seed 1, transform them via -ln(1 - U) / 0.5 to simulate Exp(0.5) without calling an Exponential random generator, and compare simulated versus exact values and abs_diff for the \"Mean\", \"Variance\", \"Median\", and \"90th Percentile\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-5-answer
+#| echo: true
+set.seed(1)
+tibble(u = runif(20000)) |>
+  mutate(exp_draw = -log(1 - u) / 0.5) |>
+  reframe(
+    metric = c("Mean", "Variance", "Median", "90th Percentile"),
+    simulated = c(
+      mean(exp_draw),
+      var(exp_draw),
+      median(exp_draw),
+      quantile(exp_draw, 0.90)
+    ),
+    exact = c(1 / 0.5, 1 / 0.5^2, qexp(0.50, rate = 0.5), qexp(0.90, rate = 0.5))
+  ) |>
+  mutate(abs_diff = abs(simulated - exact))
+```
+
+###
+
+Purely from uniform numbers on $(0, 1)$, the nonlinear inverse CDF $-\ln(1 - U) / 0.5$ reproduces $\text{Exp}(0.5)$ with mean `2.01` (exact `2.00`), variance `3.98` (exact `4.00`), and median `1.38` (exact $2\ln 2 = 1.39$). Notice also symmetry on $(0, 1)$: since $1 - U \sim \text{Unif}(0, 1)$, $-\ln(U) / \lambda$ generates the exact same $\text{Exp}(\lambda)$ distribution.
+
+### Exercise 6
+
+Inverse-CDF simulation works just as cleanly for S-shaped and heavy-tailed distributions whose quantile functions have closed forms: standard $\text{Logistic}(0, 1)$ has $F(x) = 1 / (1 + e^{-x})$ with log-odds inverse $F^{-1}(u) = \ln(u / (1 - u))$, and $\text{Pareto}(1, 3)$ on $[1, \infty)$ has $F(x) = 1 - x^{-3}$ with inverse $F^{-1}(u) = (1 - u)^{-1/3}$. Replace the code in that chunk so that, from `20,000` draws of $U \sim \text{Unif}(0, 1)$ with random seed `1`, it constructs both distributions by transforming $U$ and compares `sim_mean`, `exact_mean`, `sim_sd`, `exact_sd`, `sim_q95`, and `exact_q95`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-6
+#| echo: false
+learnr2::question(
+  "Inverse-CDF simulation works just as cleanly for S-shaped and heavy-tailed distributions whose quantile functions have closed forms: standard Logistic(0, 1) has F(x) = 1 / (1 + exp(-x)) with log-odds inverse F^-1(u) = ln(u / (1 - u)), and Pareto(1, 3) on [1, infinity) has F(x) = 1 - x^-3 with inverse F^-1(u) = (1 - u)^(-1/3). Replace the code in that chunk so that, from 20,000 draws of U ~ Unif(0, 1) with random seed 1, it constructs both distributions by transforming U and compares sim_mean, exact_mean, sim_sd, exact_sd, sim_q95, and exact_q95. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-6-answer
+#| echo: true
+set.seed(1)
+tibble(u = runif(20000)) |>
+  mutate(
+    logistic = log(u / (1 - u)),
+    pareto = (1 - u)^(-1 / 3)
+  ) |>
+  reframe(
+    distribution = c("Logistic(0, 1)", "Pareto(1, 3)"),
+    sim_mean = c(mean(logistic), mean(pareto)),
+    exact_mean = c(0, 3 / (3 - 1)),
+    sim_sd = c(sd(logistic), sd(pareto)),
+    exact_sd = c(pi / sqrt(3), sqrt(3 / ((3 - 1)^2 * (3 - 2)))),
+    sim_q95 = c(quantile(logistic, 0.95), quantile(pareto, 0.95)),
+    exact_q95 = c(qlogis(0.95), (1 - 0.95)^(-1 / 3))
+  )
+```
+
+###
+
+Applying the logit function $\ln(U / (1 - U))$ turns uniform probabilities on $(0, 1)$ into symmetric Logistic draws centered at `0.0001` with standard deviation `1.82` (exact $\pi / \sqrt{3} = 1.81$). Applying $(1 - U)^{-1/3}$ produces right-skewed power-law Pareto draws with mean `1.50` and a slightly noisier sample standard deviation (`0.780` vs exact `0.866`) because $\text{Pareto}(1, 3)$ has infinite fourth moment.
+
+### Exercise 7
+
+Check quantile accuracy systematically across the entire distribution for all three inverse-CDF transforms. Replace the code in that chunk so that, from `20,000` draws of $U \sim \text{Unif}(0, 1)$ with random seed `1`, it evaluates simulated and exact quantiles at probabilities `p` equal to `0.10`, `0.25`, `0.50`, `0.75`, and `0.90` for $\text{Exp}(1)$, $\text{Logistic}(0, 1)$, and $\text{Pareto}(1, 3)$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-7
+#| echo: false
+learnr2::question(
+  "Check quantile accuracy systematically across the entire distribution for all three inverse-CDF transforms. Replace the code in that chunk so that, from 20,000 draws of U ~ Unif(0, 1) with random seed 1, it evaluates simulated and exact quantiles at probabilities p equal to 0.10, 0.25, 0.50, 0.75, and 0.90 for Exp(1), Logistic(0, 1), and Pareto(1, 3). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-7-answer
+#| echo: true
+set.seed(1)
+tibble(u = runif(20000)) |>
+  reframe(
+    p = c(0.10, 0.25, 0.50, 0.75, 0.90),
+    exp_sim = quantile(-log(1 - u), p),
+    exp_exact = qexp(p, rate = 1),
+    logis_sim = quantile(log(u / (1 - u)), p),
+    logis_exact = qlogis(p),
+    pareto_sim = quantile((1 - u)^(-1 / 3), p),
+    pareto_exact = (1 - p)^(-1 / 3)
+  )
+```
+
+###
+
+Every simulated quantile tracks its analytical target within `0.03` across all five probability levels, from the median (`0.689` vs `0.693` for $\text{Exp}(1)$ and `1.26` vs `1.26` for $\text{Pareto}(1, 3)$) out to the 90th percentile. Because each $F^{-1}$ is strictly increasing, order statistics of $U$ map directly to order statistics of $F^{-1}(U)$.
+
+### Exercise 8
+
+**Universality of the Uniform** (Part 2) runs in the reverse direction: if $X$ is any continuous random variable with CDF $F$, plugging $X$ into its *own* CDF produces a Uniform variable on $(0, 1)$, $F(X) \sim \text{Unif}(0, 1)$. Replace the code in that chunk so that, with random seed `1`, it generates three independent `20,000`-draw uniform samples, transforms them via inverse CDFs into $\text{Exp}(1)$, $\text{Logistic}(0, 1)$, and $\text{Pareto}(1, 3)$ draws, plugs each draw back into its exact CDF $F(X)$, cuts $(0, 1]$ into five equal-width bins of width `0.2`, and reports the proportion of draws in each bin per family. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-8
+#| echo: false
+learnr2::question(
+  "Universality of the Uniform (Part 2) runs in the reverse direction: if X is any continuous random variable with CDF F, plugging X into its own CDF produces a Uniform variable on (0, 1), F(X) ~ Unif(0, 1). Replace the code in that chunk so that, with random seed 1, it generates three independent 20,000-draw uniform samples, transforms them via inverse CDFs into Exp(1), Logistic(0, 1), and Pareto(1, 3) draws, plugs each draw back into its exact CDF F(X), cuts (0, 1] into five equal-width bins of width 0.2, and reports the proportion of draws in each bin per family. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-8-answer
+#| echo: true
+set.seed(1)
+tibble(
+  u1 = runif(20000),
+  u2 = runif(20000),
+  u3 = runif(20000)
+) |>
+  mutate(
+    Exp = pexp(-log(1 - u1), rate = 1),
+    Logistic = plogis(log(u2 / (1 - u2))),
+    Pareto = 1 - ((1 - u3)^(-1 / 3))^(-3)
+  ) |>
+  select(Exp, Logistic, Pareto) |>
+  pivot_longer(everything(), names_to = "family", values_to = "fx") |>
+  mutate(bin = cut(fx, breaks = seq(0, 1, by = 0.2))) |>
+  summarize(prop = n() / 20000, .by = c(family, bin)) |>
+  pivot_wider(names_from = family, values_from = prop) |>
+  arrange(bin)
+```
+
+###
+
+Every quintile bin across `Exp`, `Logistic`, and `Pareto` holds almost exactly `0.200` (`20%`) of the `20,000` observations. Because $F(x)$ is a candidate's percentile rank in the population, percentile ranks of any continuous measurement are always uniformly distributed between `0` and `1`.
+
+### Exercise 9
+
+Continuity of $F$ is essential for $F(X) \sim \text{Unif}(0, 1)$: if $X$ is discrete, its step-function CDF jumps over gaps in $(0, 1)$ and can never be uniform. Replace the code in that chunk so that, with random seed `1` and `20,000` draws each from continuous $\text{Exp}(1)$, continuous $\text{Logistic}(0, 1)$, and discrete $\text{Pois}(2)$, it plugs each variable into its own CDF and summarizes `distinct_vals`, `min_val`, `mean_val`, `sd_val`, and `frac_below_half` ($F(X) \le 0.5$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-9
+#| echo: false
+learnr2::question(
+  "Continuity of F is essential for F(X) ~ Unif(0, 1): if X is discrete, its step-function CDF jumps over gaps in (0, 1) and can never be uniform. Replace the code in that chunk so that, with random seed 1 and 20,000 draws each from continuous Exp(1), continuous Logistic(0, 1), and discrete Pois(2), it plugs each variable into its own CDF and summarizes distinct_vals, min_val, mean_val, sd_val, and frac_below_half (F(X) <= 0.5). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-9-answer
+#| echo: true
+set.seed(1)
+tibble(
+  Exp_CDF = pexp(rexp(20000, rate = 1), rate = 1),
+  Logistic_CDF = plogis(rlogis(20000)),
+  Poisson_CDF = ppois(rpois(20000, lambda = 2), lambda = 2)
+) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "cdf_val") |>
+  summarize(
+    distinct_vals = n_distinct(cdf_val),
+    min_val = min(cdf_val),
+    mean_val = mean(cdf_val),
+    sd_val = sd(cdf_val),
+    frac_below_half = mean(cdf_val <= 0.5),
+    .by = variable
+  )
+```
+
+###
+
+Both continuous CDFs take `20,000` distinct values with mean `0.50`, standard deviation $1 / \sqrt{12} = 0.289$, and roughly `50%` below `0.5`. By contrast, `Poisson_CDF` takes only `10` distinct jump values starting at $P(N = 0) = e^{-2} = 0.135$, pushing its mean up to `0.605` and leaving only `40.4%` at or below `0.5`.
+
+### Exercise 10
+
+Visualize both halves of Universality of the Uniform in one exploratory graphic before polishing it. Replace the code in that chunk so that, with random seed `1` and two independent `20,000`-draw $\text{Unif}(0, 1)$ vectors, it plots a four-panel faceted density chart with free axis scales showing the source $U \sim \text{Unif}(0, 1)$, $\text{Exp}(1)$ draws via $-\ln(1 - U)$, $\text{Logistic}(0, 1)$ draws via $\ln(U / (1 - U))$, and back-transformed $F(X)$ values on $(0, 1)$ obtained by plugging independent simulated Logistic draws into the Logistic CDF. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: densities-and-universality-10
+#| echo: false
+learnr2::question(
+  "Visualize both halves of Universality of the Uniform in one exploratory graphic before polishing it. Replace the code in that chunk so that, with random seed 1 and two independent 20,000-draw Unif(0, 1) vectors, it plots a four-panel faceted density chart with free axis scales showing the source U ~ Unif(0, 1), Exp(1) draws via -ln(1 - U), Logistic(0, 1) draws via ln(U / (1 - U)), and back-transformed F(X) values on (0, 1) obtained by plugging independent simulated Logistic draws into the Logistic CDF. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-10-answer
+#| echo: true
+#| fig-alt: "Four-panel faceted kernel density plot of 20,000 simulated draws with free horizontal and vertical scales. Panel 1 is flat across 0 to 1 for source U, Panel 2 decays exponentially from 0 past 7.5 for -log(1 - U), Panel 3 forms a symmetric bell curve between -8 and 8 for log(U / (1 - U)), and Panel 4 returns to a flat plateau on 0 to 1 for back-transformed F(X)."
+set.seed(1)
+tibble(
+  u1 = runif(20000),
+  u2 = runif(20000)
+) |>
+  transmute(
+    `1. Source U ~ Unif(0, 1)` = u1,
+    `2. Exp(1) via -log(1 - U)` = -log(1 - u1),
+    `3. Logistic(0, 1) via log(U / (1 - U))` = log(u1 / (1 - u1)),
+    `4. Back-Transform F(X) ~ Unif(0, 1)` = plogis(log(u2 / (1 - u2)))
+  ) |>
+  pivot_longer(everything(), names_to = "stage", values_to = "value") |>
+  ggplot(aes(x = value)) +
+  geom_density(fill = "steelblue", alpha = 0.4) +
+  facet_wrap(~ stage, scales = "free")
+```
+
+###
+
+Starting from a flat density on $(0, 1)$, inverse CDFs sculpt either a sharp right-skewed decay on $[0, \infty)$ or a symmetric bell shape on $(-\infty, \infty)$, while applying $F(X)$ flattens the bell right back onto $(0, 1)$. Notice the slight rounding of the kernel curve right at `0` and `1`, where standard Gaussian smoothing spills slightly across hard support boundaries.
+
+### Exercise 11
+
+Polish that four-panel density plot into a finished graphic that tests the simulated densities directly against exact analytical PDFs. Overlay dashed theoretical PDF curves on all four panels, tighten the kernel bandwidth slightly (`0.7`) to sharpen the boundary edges, remove the vertical density axis, ticks, and label completely, apply a minimal theme, and add a descriptive title, a subtitle stating the takeaway for the `20,000` draws, a clean x-axis title, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: densities-and-universality-11
+#| echo: false
+learnr2::question(
+  "Polish that four-panel density plot into a finished graphic that tests the simulated densities directly against exact analytical PDFs. Overlay dashed theoretical PDF curves on all four panels, tighten the kernel bandwidth slightly (0.7) to sharpen the boundary edges, remove the vertical density axis, ticks, and label completely, apply a minimal theme, and add a descriptive title, a subtitle stating the takeaway for the 20,000 draws, a clean x-axis title, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: densities-and-universality-11-answer
+#| echo: true
+#| fig-alt: "Polished four-panel faceted density plot of 20,000 simulated draws overlaid with dashed red exact analytical PDFs and no vertical axis ticks. Simulated blue shaded densities closely track the flat Uniform PDF on (0, 1), the Exponential(1) decay curve, the symmetric Logistic(0, 1) bell curve, and the flat Uniform PDF restored by F(X)."
+set.seed(1)
+tibble(
+  u1 = runif(20000),
+  u2 = runif(20000)
+) |>
+  transmute(
+    `1. Uniform Input: U` = u1,
+    `2. Exponential(1): -log(1 - U)` = -log(1 - u1),
+    `3. Logistic(0, 1): log(U / (1 - U))` = log(u1 / (1 - u1)),
+    `4. Back-Transform: F(X) on (0, 1)` = plogis(log(u2 / (1 - u2)))
+  ) |>
+  pivot_longer(everything(), names_to = "panel", values_to = "x") |>
+  ggplot(aes(x = x)) +
+  geom_density(
+    adjust = 0.7,
+    fill = "#3182bd",
+    alpha = 0.3,
+    color = "#3182bd",
+    linewidth = 0.7
+  ) +
+  geom_line(
+    data = bind_rows(
+      tibble(panel = "1. Uniform Input: U", x = seq(0, 1, length.out = 200), pdf = dunif(x)),
+      tibble(panel = "2. Exponential(1): -log(1 - U)", x = seq(0, 8, length.out = 200), pdf = dexp(x)),
+      tibble(panel = "3. Logistic(0, 1): log(U / (1 - U))", x = seq(-8, 8, length.out = 200), pdf = dlogis(x)),
+      tibble(panel = "4. Back-Transform: F(X) on (0, 1)", x = seq(0, 1, length.out = 200), pdf = dunif(x))
+    ),
+    aes(y = pdf),
+    linetype = "dashed",
+    linewidth = 0.8,
+    color = "#cb181d"
+  ) +
+  facet_wrap(~ panel, scales = "free") +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  ) +
+  labs(
+    title = "Universality of the Uniform Across Forward and Inverse CDFs",
+    subtitle = "20,000 Unif(0, 1) draws match Exp(1) and Logistic(0, 1) PDFs while F(X) stays flat",
+    x = "Simulated Value (Target Distribution Scale)",
+    y = NULL,
+    caption = "Source: Monte Carlo simulation (20,000 draws, seed = 1) vs. exact PDFs (dashed)"
+  )
+```
+
+###
+
+Universality explains why statistical software only needs one high-quality pseudorandom generator on $(0, 1)$ to simulate rich probability models, and why plotting empirical $F(X)$ values is a universal diagnostic for checking whether fitted continuous distributions are well calibrated.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Verify universality of the uniform by simulation
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: densities-and-universality-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Verify universality of the uniform by simulation In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a84c2f1 (HEAD -> main, origin/main) Verify universality of the uniform by simulation
+4b19d03 Initial commit
+```
+
+###
+
+Not every continuous CDF has an elementary closed-form inverse $F^{-1}(u)$—most famously, the Normal integral $\Phi(z) = \int_{-\infty}^z \frac{1}{\sqrt{2\pi}} e^{-t^2/2}\,dt$ cannot be written in elementary functions, motivating specialized Normal tools and bounds in the next section.
+
+## Exponential memorylessness and normal standardization
+
+Two continuous families anchor probability modeling: the **Normal** distribution $\mathcal{N}(\mu, \sigma^2)$, which arises whenever many small independent effects add together, and the **Exponential** distribution $\text{Exp}(\lambda)$, which governs waiting times between memoryless random arrivals. This section verifies Normal standardization and tail bounds, proves and tests Exponential memorylessness against aging Weibull and Normal lifetimes, and checks real geyser waiting intervals in `faithful`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that draws `20,000` standard Normal observations $Z \sim \mathcal{N}(0, 1)$ with random seed `1` and builds a table for standard-deviation multiples `k_sd` equal to `1`, `2`, and `3` showing simulated central probability $P(|Z| \le k)$, exact central probability $\Phi(k) - \Phi(-k)$, and exact two-sided tail probability $P(|Z| > k)$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that draws 20,000 standard Normal observations Z ~ N(0, 1) with random seed 1 and builds a table for standard-deviation multiples k_sd equal to 1, 2, and 3 showing simulated central probability P(|Z| <= k), exact central probability Phi(k) - Phi(-k), and exact two-sided tail probability P(|Z| > k). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-1-answer
+#| echo: true
+set.seed(1)
+tibble(z = rnorm(20000)) |>
+  reframe(
+    k_sd = c(1, 2, 3),
+    sim_within_k = map_dbl(k_sd, \(k) mean(abs(z) <= k)),
+    exact_within_k = pnorm(k_sd) - pnorm(-k_sd),
+    exact_two_tail = 2 * pnorm(-k_sd)
+  )
+```
+
+###
+
+The exact central probabilities `0.683`, `0.954`, and `0.997` (simulated `0.681`, `0.953`, and `0.997`) establish the **68–95–99.7 rule** for every Normal distribution. Because the standard Normal PDF $\varphi(z) = \frac{1}{\sqrt{2\pi}}e^{-z^2/2}$ is an even function, $\Phi(-k) = 1 - \Phi(k)$ and only `0.27%` of Normal outcomes land more than `3` standard deviations from the mean.
+
+### Exercise 2
+
+If $X \sim \mathcal{N}(\mu, \sigma^2)$ with $\sigma > 0$, standardizing via $Z = (X - \mu) / \sigma$ produces a standard Normal variable $\mathcal{N}(0, 1)$, placing differently scaled Normal measurements on a common unitless ruler. Replace the code in that chunk to compare three applicants with SAT scores (`1350`, `1250`, `950`) from $\mathcal{N}(1050, 200^2)$ and ACT scores (`29`, `27`, `18`) from $\mathcal{N}(21, 5^2)$, computing `sat_z`, `act_z`, and formatted Normal percentiles `sat_pct` and `act_pct` to one decimal place. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-2
+#| echo: false
+learnr2::question(
+  "If X ~ N(mu, sigma^2) with sigma > 0, standardizing via Z = (X - mu) / sigma produces a standard Normal variable N(0, 1), placing differently scaled Normal measurements on a common unitless ruler. Replace the code in that chunk to compare three applicants with SAT scores (1350, 1250, 950) from N(1050, 200^2) and ACT scores (29, 27, 18) from N(21, 5^2), computing sat_z, act_z, and formatted Normal percentiles sat_pct and act_pct to one decimal place. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-2-answer
+#| echo: true
+tibble(
+  candidate = c("Candidate A", "Candidate B", "Candidate C"),
+  sat = c(1350, 1250, 950),
+  act = c(29, 27, 18)
+) |>
+  mutate(
+    sat_z = (sat - 1050) / 200,
+    act_z = (act - 21) / 5,
+    sat_pct = sprintf("%.1f%%", 100 * pnorm(sat_z)),
+    act_pct = sprintf("%.1f%%", 100 * pnorm(act_z))
+  )
+```
+
+###
+
+Standardization shows that `Candidate A`'s ACT of `29` ($z = 1.6$, `94.5%` percentile) slightly outperforms her SAT of `1350` ($z = 1.5$, `93.3%`), while `Candidate C`'s SAT of `950` ($z = -0.5$, `30.9%`) beats his ACT of `18` ($z = -0.6$, `27.4%`). Because $P(X \le x) = \Phi((x - \mu) / \sigma)$, one standard Normal CDF table determines percentiles for every $\mathcal{N}(\mu, \sigma^2)$ family member.
+
+### Exercise 3
+
+Although $1 - \Phi(z)$ has no closed form, integrating $t\varphi(t) = -\varphi'(t)$ by parts brackets the upper tail tightly for every $z > 0$:
+
+$$\left(\frac{1}{z} - \frac{1}{z^3}\right)\varphi(z) < 1 - \Phi(z) < \frac{1}{z}\varphi(z)$$
+
+Replace the code in that chunk to evaluate `lower_bound`, `exact_tail`, `upper_bound`, and `upper_ratio` (`upper_bound / exact_tail`) at thresholds `z` equal to `2`, `3`, `4`, and `5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-3
+#| echo: false
+learnr2::question(
+  "Although 1 - Phi(z) has no closed form, integrating t * phi(t) = -phi'(t) by parts brackets the upper tail tightly for every z > 0 between (1/z - 1/z^3) * phi(z) and phi(z) / z. Replace the code in that chunk to evaluate lower_bound, exact_tail, upper_bound, and upper_ratio (upper_bound / exact_tail) at thresholds z equal to 2, 3, 4, and 5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-3-answer
+#| echo: true
+tibble(z = c(2, 3, 4, 5)) |>
+  mutate(
+    lower_bound = (1 / z - 1 / z^3) * dnorm(z),
+    exact_tail = pnorm(z, lower.tail = FALSE),
+    upper_bound = dnorm(z) / z,
+    upper_ratio = upper_bound / exact_tail
+  )
+```
+
+###
+
+As `z` increases from `2` to `5`, `exact_tail` plunges five orders of magnitude from `0.0228` to `2.87e-7`, and `upper_bound` overstates the true tail by less than `4%` at $z = 5$ (`upper_ratio` = `1.04`). That $e^{-z^2 / 2}$ decay explains why five-sigma events (`~1` in `3.5` million) practically never arise from pure Gaussian noise.
+
+### Exercise 4
+
+An Exponential random variable $X \sim \text{Exp}(\lambda)$ has PDF $f(x) = \lambda e^{-\lambda x}$ and survival function $P(X > x) = e^{-\lambda x}$ for $x > 0$, with scale invariance $\lambda X \sim \text{Exp}(1)$. Replace the code in that chunk so that, with random seed `1` and `20,000` simulated draws at each `rate` in `0.25`, `1`, and `4`, it summarizes `sim_mean`, `exact_mean` ($1/\lambda$), `sim_median`, `exact_median` ($\ln(2)/\lambda$), and `prob_above_mean` ($P(X > 1/\lambda)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-4
+#| echo: false
+learnr2::question(
+  "An Exponential random variable X ~ Exp(lambda) has PDF f(x) = lambda * exp(-lambda * x) and survival function P(X > x) = exp(-lambda * x) for x > 0, with scale invariance lambda * X ~ Exp(1). Replace the code in that chunk so that, with random seed 1 and 20,000 simulated draws at each rate in 0.25, 1, and 4, it summarizes sim_mean, exact_mean (1 / rate), sim_median, exact_median (ln(2) / rate), and prob_above_mean (P(X > 1 / rate)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-4-answer
+#| echo: true
+set.seed(1)
+tibble(rate = c(0.25, 1, 4)) |>
+  rowwise() |>
+  mutate(
+    x = list(rexp(20000, rate = rate)),
+    sim_mean = mean(x),
+    exact_mean = 1 / rate,
+    sim_median = median(x),
+    exact_median = log(2) / rate,
+    prob_above_mean = mean(x > 1 / rate)
+  ) |>
+  ungroup() |>
+  select(-x)
+```
+
+###
+
+Doubling or quadrupling $\lambda$ shrinks both mean $1/\lambda$ and median $\ln(2)/\lambda \approx 0.693/\lambda$ proportionally, keeping the median roughly `30.7%` below the mean due to the long right tail. Regardless of `rate`, the probability that an Exponential wait exceeds its own mean is always $P(X > 1/\lambda) = e^{-1} \approx 0.368$ (simulated `0.369`, `0.364`, and `0.375`).
+
+### Exercise 5
+
+The Exponential distribution is the **unique** continuous distribution with the **memoryless property**: for all $s, t > 0$,
+
+$$P(X > s + t \mid X > s) = \frac{P(X > s + t)}{P(X > s)} = \frac{e^{-\lambda(s + t)}}{e^{-\lambda s}} = e^{-\lambda t} = P(X > t)$$
+
+Replace the code in that chunk to draw `50,000` lifetimes from $\text{Exp}(0.2)$ (mean `5` hours) with random seed `1`, and at elapsed ages `elapsed_s` equal to `0`, `3`, `6`, and `10` hours, report `survivors` ($X > s$), `mean_rem` and `sd_rem` of remaining lifetime $X - s$, simulated `prob_4_more` ($P(X > s + 4 \mid X > s)$), and `exact_4_more` ($e^{-0.8}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-5
+#| echo: false
+learnr2::question(
+  "The Exponential distribution is the unique continuous distribution with the memoryless property: P(X > s + t | X > s) = exp(-lambda * t) = P(X > t) for all s, t > 0. Replace the code in that chunk to draw 50,000 lifetimes from Exp(0.2) (mean 5 hours) with random seed 1, and at elapsed ages elapsed_s equal to 0, 3, 6, and 10 hours, report survivors (X > s), mean_rem and sd_rem of remaining lifetime X - s, simulated prob_4_more (P(X > s + 4 | X > s)), and exact_4_more (exp(-0.8)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-5-answer
+#| echo: true
+set.seed(1)
+tibble(wait = rexp(50000, rate = 0.2)) |>
+  reframe(
+    elapsed_s = c(0, 3, 6, 10),
+    survivors = map_int(elapsed_s, \(s) sum(wait > s)),
+    mean_rem = map_dbl(elapsed_s, \(s) mean(wait[wait > s] - s)),
+    sd_rem = map_dbl(elapsed_s, \(s) sd(wait[wait > s] - s)),
+    prob_4_more = map_dbl(elapsed_s, \(s) mean(wait[wait > s] > s + 4)),
+    exact_4_more = pexp(4, rate = 0.2, lower.tail = FALSE)
+  )
+```
+
+###
+
+Even after `10` hours have already elapsed (`6,882` survivors), the remaining wait $X - 10 \mid X > 10$ still has mean `5.01` hours, standard deviation `5.01` hours, and four-hour survival probability `0.447` (exact `0.449`). A surviving Exponential component is stochastically identical to a brand-new component, which is why conditioning on $X > s$ resets the clock completely.
+
+### Exercise 6
+
+Memorylessness also makes competing Exponential clocks tractable: if $X_1 \sim \text{Exp}(\lambda_1)$ and $X_2 \sim \text{Exp}(\lambda_2)$ are independent, then $P(\min(X_1, X_2) > t) = e^{-\lambda_1 t}e^{-\lambda_2 t} = e^{-(\lambda_1 + \lambda_2)t}$, so $\min(X_1, X_2) \sim \text{Exp}(\lambda_1 + \lambda_2)$ and $X_1$ arrives first with probability $\lambda_1 / (\lambda_1 + \lambda_2)$. Replace the code in that chunk so that, with random seed `1` and `20,000` independent pairs from $\text{Exp}(0.3)$ and $\text{Exp}(0.7)$, it compares `simulated` and `exact` values for `"Mean of min(X1, X2)"`, `"Median of min(X1, X2)"`, and `"P(X1 < X2)"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-6
+#| echo: false
+learnr2::question(
+  "Memorylessness also makes competing Exponential clocks tractable: if X1 ~ Exp(lambda1) and X2 ~ Exp(lambda2) are independent, then min(X1, X2) ~ Exp(lambda1 + lambda2) and X1 arrives first with probability lambda1 / (lambda1 + lambda2). Replace the code in that chunk so that, with random seed 1 and 20,000 independent pairs from Exp(0.3) and Exp(0.7), it compares simulated and exact values for \"Mean of min(X1, X2)\", \"Median of min(X1, X2)\", and \"P(X1 < X2)\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-6-answer
+#| echo: true
+set.seed(1)
+tibble(
+  x1 = rexp(20000, rate = 0.3),
+  x2 = rexp(20000, rate = 0.7)
+) |>
+  mutate(first_arrival = pmin(x1, x2)) |>
+  reframe(
+    quantity = c("Mean of min(X1, X2)", "Median of min(X1, X2)", "P(X1 < X2)"),
+    simulated = c(mean(first_arrival), median(first_arrival), mean(x1 < x2)),
+    exact = c(1 / (0.3 + 0.7), log(2) / (0.3 + 0.7), 0.3 / (0.3 + 0.7))
+  )
+```
+
+###
+
+Combining rates `0.3` and `0.7` produces $\text{Exp}(1.0)$ for the first arrival (simulated mean `0.995` vs `1.000`, median `0.687` vs `0.693`), and the slower clock $X_1$ wins `29.9%` of races against exact `0.300`. In a Poisson process, this additive-rate property governs merged arrival streams and continuous-time Markov transitions.
+
+### Exercise 7
+
+Contrast Exponential memorylessness analytically against two wear-out lifetime models calibrated to the same mean of `5` hours: $\text{Weibull}(\text{shape} = 2.5, \text{scale} = 5.64)$ and $\mathcal{N}(5, 1.5^2)$. Replace the code in that chunk to compute exact three-hour conditional survival probabilities $P(X > s + 3 \mid X > s) = P(X > s + 3) / P(X > s)$ at `elapsed_s` equal to `0`, `2`, `4`, and `6` hours across `exp_surv_3`, `weibull_surv_3`, and `normal_surv_3`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-7
+#| echo: false
+learnr2::question(
+  "Contrast Exponential memorylessness analytically against two wear-out lifetime models calibrated to the same mean of 5 hours: Weibull(shape = 2.5, scale = 5.64) and N(5, 1.5^2). Replace the code in that chunk to compute exact three-hour conditional survival probabilities P(X > s + 3 | X > s) = P(X > s + 3) / P(X > s) at elapsed_s equal to 0, 2, 4, and 6 hours across exp_surv_3, weibull_surv_3, and normal_surv_3. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-7-answer
+#| echo: true
+tibble(elapsed_s = c(0, 2, 4, 6)) |>
+  mutate(
+    exp_surv_3 = pexp(elapsed_s + 3, rate = 0.2, lower.tail = FALSE) /
+      pexp(elapsed_s, rate = 0.2, lower.tail = FALSE),
+    weibull_surv_3 = pweibull(elapsed_s + 3, shape = 2.5, scale = 5.64, lower.tail = FALSE) /
+      pweibull(elapsed_s, shape = 2.5, scale = 5.64, lower.tail = FALSE),
+    normal_surv_3 = pnorm(elapsed_s + 3, mean = 5, sd = 1.5, lower.tail = FALSE) /
+      pnorm(elapsed_s, mean = 5, sd = 1.5, lower.tail = FALSE)
+  )
+```
+
+###
+
+While `exp_surv_3` stays frozen at $e^{-0.6} = 0.549$ regardless of age, `weibull_surv_3` drops from `0.814` at $s = 0$ to `0.129` at $s = 6$, and `normal_surv_3` collapses from `0.909` to `0.0152`. Mechanical parts and biological lifetimes exhibit increasing hazard rates $h(s) = f(s) / P(X > s)$, whereas only $\text{Exp}(\lambda)$ maintains constant hazard $h(s) = \lambda$.
+
+### Exercise 8
+
+Test whether real physical waiting gaps are memoryless using Yellowstone's Old Faithful geyser dataset `faithful` in **[datasets](https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/00Index.html)**. Replace the code in that chunk to summarize observation count `n`, `min`, `median`, `mean`, `sd`, and `max` for both `eruptions` (eruption duration in minutes) and `waiting` (minutes until the next eruption) in `faithful`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-8
+#| echo: false
+learnr2::question(
+  "Test whether real physical waiting gaps are memoryless using Yellowstone's Old Faithful geyser dataset faithful in datasets. Replace the code in that chunk to summarize observation count n, min, median, mean, sd, and max for both eruptions (eruption duration in minutes) and waiting (minutes until the next eruption) in faithful. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-8-answer
+#| echo: true
+faithful |>
+  as_tibble() |>
+  pivot_longer(everything(), names_to = "variable", values_to = "value") |>
+  summarize(
+    n = n(),
+    min = min(value),
+    median = median(value),
+    mean = mean(value),
+    sd = sd(value),
+    max = max(value),
+    .by = variable
+  )
+```
+
+###
+
+Across `272` observed eruptions, `waiting` spans `43` to `96` minutes with mean `70.9` minutes and standard deviation `13.6` minutes. That alone rules out an Exponential distribution: every $\text{Exp}(\lambda)$ variable has standard deviation equal to its mean ($1/\lambda$), whereas `faithful` has `sd / mean` equal to `0.192` and zero waits shorter than `43` minutes.
+
+### Exercise 9
+
+Check directly how a visitor's remaining wait changes as minutes tick by at Old Faithful. Replace the code in that chunk so that, at elapsed thresholds `elapsed_min` equal to `0`, `50`, `60`, `70`, and `80` minutes in `faithful`, it computes `n_waits` (`waiting > s`), empirical `mean_rem_min` (`waiting - s`), empirical `prob_10_more` ($P(\text{waiting} > s + 10 \mid \text{waiting} > s)$), and `exp_prob_10_more` ($\exp(-10 / \overline{\text{waiting}})$) under a memoryless Exponential with the same overall mean. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-9
+#| echo: false
+learnr2::question(
+  "Check directly how a visitor's remaining wait changes as minutes tick by at Old Faithful. Replace the code in that chunk so that, at elapsed thresholds elapsed_min equal to 0, 50, 60, 70, and 80 minutes in faithful, it computes n_waits (waiting > s), empirical mean_rem_min (waiting - s), empirical prob_10_more (P(waiting > s + 10 | waiting > s)), and exp_prob_10_more (exp(-10 / mean(waiting))) under a memoryless Exponential with the same overall mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-9-answer
+#| echo: true
+faithful |>
+  as_tibble() |>
+  reframe(
+    elapsed_min = c(0, 50, 60, 70, 80),
+    n_waits = map_int(elapsed_min, \(s) sum(waiting > s)),
+    mean_rem_min = map_dbl(elapsed_min, \(s) mean(waiting[waiting > s] - s)),
+    prob_10_more = map_dbl(elapsed_min, \(s) mean(waiting[waiting > s] > s + 10)),
+    exp_prob_10_more = exp(-10 / mean(waiting))
+  )
+```
+
+###
+
+Instead of staying flat at `0.868`, `mean_rem_min` shrinks steadily from `70.9` minutes at $s = 0$ down to `4.92` minutes at $s = 80$, while `prob_10_more` shows a striking non-monotonic twist: it dips to `0.768` at `50` minutes, *rebounds* to `0.873` at `60` minutes, and then plunges to `0.0714` at `80` minutes. Why would surviving past `60` minutes temporarily make a `10`-minute additional wait *more* likely than at `50` minutes?
+
+### Exercise 10
+
+Uncover the physical reason behind that `60`-minute rebound by splitting `faithful` into `"Short (< 3 min)"` and `"Long (>= 3 min)"` eruption regimes based on `eruptions`. Replace the code in that chunk to summarize count `n`, `mean_wait`, `sd_wait`, and coefficient of variation `cv_wait` (`sd_wait / mean_wait`) by `regime`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exponential-and-normal-10
+#| echo: false
+learnr2::question(
+  "Uncover the physical reason behind that 60-minute rebound by splitting faithful into \"Short (< 3 min)\" and \"Long (>= 3 min)\" eruption regimes based on eruptions. Replace the code in that chunk to summarize count n, mean_wait, sd_wait, and coefficient of variation cv_wait (sd_wait / mean_wait) by regime. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-10-answer
+#| echo: true
+faithful |>
+  as_tibble() |>
+  mutate(regime = if_else(eruptions < 3, "Short (< 3 min)", "Long (>= 3 min)")) |>
+  summarize(
+    n = n(),
+    mean_wait = mean(waiting),
+    sd_wait = sd(waiting),
+    cv_wait = sd(waiting) / mean(waiting),
+    .by = regime
+  ) |>
+  arrange(regime)
+```
+
+###
+
+Old Faithful mixes two tight bell-shaped clusters: `97` short-eruption cycles averaging `54.5` minutes (`sd_wait` = `5.84`) and `175` long-eruption cycles averaging `80.0` minutes (`sd_wait` = `5.99`). At `50` minutes many short cycles are just about to erupt, whereas once `60` minutes pass without an eruption, nearly every surviving wait belongs to the `80.0`-minute cluster!
+
+### Exercise 11
+
+Build a rough three-panel conditional survival plot comparing how memoryless and aging continuous distributions respond to elapsed time before polishing it. Replace the code in that chunk to plot exact conditional survival $P(X > s + t \mid X > s)$ across additional time `extra_t` from `0` to `6` hours (in steps of `0.1`) for elapsed ages `elapsed` equal to `0`, `2`, and `4` hours, colored by `elapsed` and faceted across `Exponential` (rate `0.2`), `Weibull` (shape `2.5`, scale `5.64`), and `Normal` (mean `5`, SD `1.5`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: exponential-and-normal-11
+#| echo: false
+learnr2::question(
+  "Build a rough three-panel conditional survival plot comparing how memoryless and aging continuous distributions respond to elapsed time before polishing it. Replace the code in that chunk to plot exact conditional survival P(X > s + t | X > s) across additional time extra_t from 0 to 6 hours (in steps of 0.1) for elapsed ages elapsed equal to 0, 2, and 4 hours, colored by elapsed and faceted across Exponential (rate 0.2), Weibull (shape 2.5, scale 5.64), and Normal (mean 5, SD 1.5). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-11-answer
+#| echo: true
+#| fig-alt: "Three-panel faceted line plot of conditional survival probability from 0 to 6 additional hours at elapsed ages 0, 2, and 4 hours for Exponential, Normal, and Weibull lifetimes. In the Exponential panel all three curves overlap as one single curve, whereas in the Normal and Weibull panels the elapsed-age 2 and 4 curves drop progressively steeper and lower than elapsed-age 0."
+expand_grid(
+  elapsed = c(0, 2, 4),
+  extra_t = seq(0, 6, by = 0.1)
+) |>
+  mutate(
+    Exponential = pexp(elapsed + extra_t, rate = 0.2, lower.tail = FALSE) /
+      pexp(elapsed, rate = 0.2, lower.tail = FALSE),
+    Weibull = pweibull(elapsed + extra_t, shape = 2.5, scale = 5.64, lower.tail = FALSE) /
+      pweibull(elapsed, shape = 2.5, scale = 5.64, lower.tail = FALSE),
+    Normal = pnorm(elapsed + extra_t, mean = 5, sd = 1.5, lower.tail = FALSE) /
+      pnorm(elapsed, mean = 5, sd = 1.5, lower.tail = FALSE)
+  ) |>
+  pivot_longer(
+    cols = c(Exponential, Weibull, Normal),
+    names_to = "family",
+    values_to = "cond_survival"
+  ) |>
+  ggplot(aes(x = extra_t, y = cond_survival, color = factor(elapsed))) +
+  geom_line() +
+  facet_wrap(~ family)
+```
+
+###
+
+In the `Exponential` panel, only a single curve appears to be drawn because the `elapsed = 0`, `2`, and `4` survival curves lie identically on top of $e^{-0.2t}$. Using distinct line types alongside color will make that exact three-curve overlap visible while ordering the panels from memoryless to strongest wear-out aging.
+
+### Exercise 12
+
+Polish that conditional survival comparison into a publication-ready graphic. Order the three panels `"Exponential (Rate 0.2)"`, `"Weibull (Shape 2.5)"`, and `"Normal (Mean 5, SD 1.5)"`, map both color and linetype to `"s = 0 hr"`, `"s = 2 hr"`, and `"s = 4 hr"` with the legend placed at the top, format x-axis ticks at `0`, `2`, `4`, and `6` with `" hr"` suffixes and y-axis ticks as percentages, apply a minimal theme with clean panel spacing, and add a descriptive title, a subtitle citing concrete 3-hour conditional survival percentages (`54.9%`, `81.4%` to `27.5%`, and `12.2%`), human-readable axis and legend titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: exponential-and-normal-12
+#| echo: false
+learnr2::question(
+  "Polish that conditional survival comparison into a publication-ready graphic. Order the three panels \"Exponential (Rate 0.2)\", \"Weibull (Shape 2.5)\", and \"Normal (Mean 5, SD 1.5)\", map both color and linetype to \"s = 0 hr\", \"s = 2 hr\", and \"s = 4 hr\" with the legend placed at the top, format x-axis ticks at 0, 2, 4, and 6 with \" hr\" suffixes and y-axis ticks as percentages, apply a minimal theme with clean panel spacing, and add a descriptive title, a subtitle citing concrete 3-hour conditional survival percentages (54.9%, 81.4% to 27.5%, and 12.2%), human-readable axis and legend titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exponential-and-normal-12-answer
+#| echo: true
+#| fig-alt: "Polished three-panel conditional survival curve chart across additional time from 0 hr to 6 hr for elapsed ages s = 0 hr, s = 2 hr, and s = 4 hr under Exponential (Rate 0.2), Weibull (Shape 2.5), and Normal (Mean 5, SD 1.5). Alternating color and dash patterns show all three Exponential curves coinciding at 54.9% at 3 hr, while Weibull drops from 81.4% to 27.5% and Normal drops from 90.9% to 12.2%."
+expand_grid(
+  elapsed = c(0, 2, 4),
+  extra_t = seq(0, 6, by = 0.1)
+) |>
+  mutate(
+    `Exponential (Rate 0.2)` = pexp(elapsed + extra_t, rate = 0.2, lower.tail = FALSE) /
+      pexp(elapsed, rate = 0.2, lower.tail = FALSE),
+    `Weibull (Shape 2.5)` = pweibull(elapsed + extra_t, shape = 2.5, scale = 5.64, lower.tail = FALSE) /
+      pweibull(elapsed, shape = 2.5, scale = 5.64, lower.tail = FALSE),
+    `Normal (Mean 5, SD 1.5)` = pnorm(elapsed + extra_t, mean = 5, sd = 1.5, lower.tail = FALSE) /
+      pnorm(elapsed, mean = 5, sd = 1.5, lower.tail = FALSE)
+  ) |>
+  pivot_longer(
+    cols = -c(elapsed, extra_t),
+    names_to = "family",
+    values_to = "cond_survival"
+  ) |>
+  mutate(
+    elapsed_label = paste0("s = ", elapsed, " hr"),
+    family = factor(
+      family,
+      levels = c(
+        "Exponential (Rate 0.2)",
+        "Weibull (Shape 2.5)",
+        "Normal (Mean 5, SD 1.5)"
+      )
+    )
+  ) |>
+  ggplot(aes(x = extra_t, y = cond_survival, color = elapsed_label, linetype = elapsed_label)) +
+  geom_line(linewidth = 1) +
+  facet_wrap(~ family) +
+  scale_x_continuous(breaks = c(0, 2, 4, 6), labels = \(x) paste0(x, " hr")) +
+  scale_y_continuous(labels = \(y) paste0(100 * y, "%")) +
+  theme_minimal() +
+  theme(
+    legend.position = "top",
+    panel.spacing.x = unit(1.2, "lines")
+  ) +
+  labs(
+    title = "Conditional Survival Across Memoryless and Aging Lifetimes",
+    subtitle = "3-hr survival stays 54.9% for Exponential while Weibull drops 81.4% to 27.5%",
+    x = "Additional Time t Beyond Elapsed Age s",
+    y = "Conditional Survival P(X > s + t | X > s)",
+    color = "Elapsed Age",
+    linetype = "Elapsed Age",
+    caption = "Source: Analytical survival curves calibrated to mean lifetime 5 hours"
+  )
+```
+
+###
+
+Because any continuous survival function $G(x) = P(X > x)$ satisfying $G(s + t) = G(s)G(t)$ for all $s, t > 0$ must have the exponential form $G(x) = e^{-\lambda x}$, no other continuous distribution on $(0, \infty)$ can ever keep its conditional survival curves invariant with age.
+
+## Summary
+
+This tutorial covered Chapter 5: Continuous Random Variables from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how probability density functions assign probability through integrated area rather than point masses, how Universality of the Uniform maps $\text{Unif}(0, 1)$ draws into arbitrary continuous distributions via $F^{-1}(U)$ and maps continuous draws back to $\text{Unif}(0, 1)$ via $F(X)$, why the Exponential distribution is uniquely memoryless among continuous lifetimes, and how Normal standardization and tail bounds govern bell-shaped variation.
+
+For exact specifications of R's density, cumulative distribution, quantile, and random-variate functions across continuous families, consult the [**stats** `Distributions` documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Distributions.html). For a thorough mathematical treatment of inverse-CDF and rejection algorithms built on Universality of the Uniform, read Luc Devroye's classic monograph [*Non-Uniform Random Variate Generation*](https://luc.devroye.org/rnbookindex.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/continuous-variables/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto analysis verifies Universality of the Uniform across Exponential, Logistic, and Pareto transforms and contrasts memoryless Exponential survival against aging Weibull, Normal, and Old Faithful geyser waiting times.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/continuous-variables/`.
+
+###
+
+Chapter 6 extends continuous and discrete random variables to higher moments, skewness, kurtosis, and moment generating functions, giving you a unified algebraic tool for deriving sums and limit distributions.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "continuous-variables")
+```
