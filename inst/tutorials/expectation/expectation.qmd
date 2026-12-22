@@ -1,0 +1,1189 @@
+---
+title: "Expectation"
+subtitle: "Linearity of expectation, indicator bridges, Geometric and Negative Binomial waiting times, coupon collection, and the Poisson paradigm."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 4
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 4: Expectation from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how linearity of expectation and indicator bridges solve dependent counting problems and Geometric, Negative Binomial, and coupon-collection waiting times, and how variance and the Poisson paradigm govern Binomial spread and rare-event approximations.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `expectation`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Expectation"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named expectation. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Expectation\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+The expectation $E(X) = \sum_x x P(X = x)$ of a discrete random variable is the probability-weighted center of mass of its distribution. Even when $X$ takes only integer values, $E(X)$ need not be an integer or a value that $X$ can ever realize on a single trial.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Attaching **tidyverse** loads **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[purrr](https://purrr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for exact probability tables, indicator simulations, and graphics with **scales** percentage labels. Base R's **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** package provides `dgeom()`, `dnbinom()`, and `dpois()` for discrete waiting-time and rare-event models.
+
+## Linearity of expectation, indicator bridges, and waiting-time stories
+
+Computing $E(X)$ from a complicated PMF often requires heavy combinatorial sums, whereas decomposing $X = I_1 + \dots + I_n$ into simple indicator variables turns expectation into probability via the fundamental bridge $E(I_A) = P(A)$. Because linearity $E(X + Y) = E(X) + E(Y)$ holds whether summands are independent or strongly dependent, the same decomposition unlocks permutation peaks, birthday pair counts, Geometric and Negative Binomial waiting times, and coupon collection.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that tests the Law of the Unconscious Statistician (LOTUS) for $X \sim \text{Bin}(6, 0.40)$ and the nonlinear transformation $Y = (X - 2)^2$. Across `x = 0:6` with `p_x = dbinom(x, size = 6, prob = 0.40)`, summarize `mean_x`, `lotus_mean_y` ($\sum_x (x - 2)^2 p_X(x)$), `pmf_mean_y` (obtained after collapsing duplicate `y` values into $Y$'s own PMF), `plug_in_guess` ($(E(X) - 2)^2$), and `jensen_gap` (`lotus_mean_y - plug_in_guess`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that tests the Law of the Unconscious Statistician (LOTUS) for X ~ Bin(6, 0.40) and the nonlinear transformation Y = (X - 2)^2. Across x = 0:6 with p_x = dbinom(x, size = 6, prob = 0.40), summarize mean_x, lotus_mean_y, pmf_mean_y (obtained after collapsing duplicate y values into Y's own PMF), plug_in_guess ((E(X) - 2)^2), and jensen_gap (lotus_mean_y - plug_in_guess). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-1-answer
+#| echo: true
+tibble(x = 0:6, p_x = dbinom(x, size = 6, prob = 0.40)) |>
+  mutate(y = (x - 2)^2) |>
+  summarize(
+    mean_x = sum(x * p_x),
+    lotus_mean_y = sum(y * p_x),
+    pmf_mean_y = sum(tapply(p_x, y, sum) * as.numeric(names(tapply(p_x, y, sum)))),
+    plug_in_guess = (mean_x - 2)^2,
+    jensen_gap = lotus_mean_y - plug_in_guess
+  )
+```
+
+###
+
+LOTUS computes $E(g(X)) = 1.60$ directly from $p_X(x)$ without first merging collisions like `x = 1` and `x = 3` onto `y = 1`, matching `pmf_mean_y` (`1.60`) identically. Plugging $E(X) = 2.40$ into $g(x) = (x - 2)^2$ gives `(2.40 - 2)^2 = 0.160`, understating $E(Y)$ by `1.44` (which equals $\text{Var}(X) = 6 \times 0.40 \times 0.60$).
+
+### Exercise 2
+
+Verify the fundamental bridge and linearity on Hypergeometric card hands dealt *without replacement* from a `52`-card deck containing `13` Hearts and `39` non-Hearts. Replace the code in that chunk with a tibble across `hand_size` in `1, 5, 13, 26, 52` comparing `pmf_mean` ($\sum_{x=0}^{n} x \, \text{dhyper}(x, 13, 39, n)$) against the indicator sum `indicator_mean` (`hand_size * (13 / 52)`) and `exact_match` (`near(pmf_mean, indicator_mean)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-2
+#| echo: false
+learnr2::question(
+  "Verify the fundamental bridge and linearity on Hypergeometric card hands dealt without replacement from a 52-card deck containing 13 Hearts and 39 non-Hearts. Replace the code in that chunk with a tibble across hand_size in 1, 5, 13, 26, 52 comparing pmf_mean against the indicator sum indicator_mean (hand_size * (13 / 52)) and exact_match (near(pmf_mean, indicator_mean)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-2-answer
+#| echo: true
+tibble(hand_size = c(1L, 5L, 13L, 26L, 52L)) |>
+  mutate(
+    pmf_mean = map_dbl(hand_size, ~ sum((0:.x) * dhyper(0:.x, m = 13, n = 39, k = .x))),
+    indicator_mean = hand_size * (13 / 52),
+    exact_match = near(pmf_mean, indicator_mean)
+  )
+```
+
+###
+
+Even though dealing without replacement makes successive card indicators negatively dependent, symmetry gives the $j$-th dealt card marginal Heart probability `13 / 52 = 0.25` at every position. Summing those `hand_size` indicators yields `1.25` Hearts in a `5`-card poker hand and `3.25` Hearts in a `13`-card bridge hand without touching Hypergeometric factorials.
+
+### Exercise 3
+
+Test linearity under *extreme* dependence by counting local maxima (peaks) in a random permutation of `1:4`, where a position is a peak if its value exceeds every adjacent neighbor (`1` neighbor at each end, `2` neighbors in the interior). Replace the code in that chunk to enumerate all `24` permutations of `1:4`, define peak indicators `peak_1` through `peak_4` and `total_peaks`, and summarize `prob_end_1`, `prob_interior_2`, `prob_both_1_and_2`, `exact_mean`, and `indicator_formula` (`(4 + 1) / 3`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-3
+#| echo: false
+learnr2::question(
+  "Test linearity under extreme dependence by counting local maxima (peaks) in a random permutation of 1:4, where a position is a peak if its value exceeds every adjacent neighbor (1 neighbor at each end, 2 neighbors in the interior). Replace the code in that chunk to enumerate all 24 permutations of 1:4, define peak indicators peak_1 through peak_4 and total_peaks, and summarize prob_end_1, prob_interior_2, prob_both_1_and_2, exact_mean, and indicator_formula ((4 + 1) / 3). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-3-answer
+#| echo: true
+expand_grid(p1 = 1:4, p2 = 1:4, p3 = 1:4, p4 = 1:4) |>
+  filter(p1 != p2, p1 != p3, p1 != p4, p2 != p3, p2 != p4, p3 != p4) |>
+  mutate(
+    peak_1 = p1 > p2,
+    peak_2 = p2 > p1 & p2 > p3,
+    peak_3 = p3 > p2 & p3 > p4,
+    peak_4 = p4 > p3,
+    total_peaks = peak_1 + peak_2 + peak_3 + peak_4
+  ) |>
+  summarize(
+    prob_end_1 = mean(peak_1),
+    prob_interior_2 = mean(peak_2),
+    prob_both_1_and_2 = mean(peak_1 & peak_2),
+    exact_mean = mean(total_peaks),
+    indicator_formula = (4 + 1) / 3
+  )
+```
+
+###
+
+Adjacent positions can never both be peaks (`prob_both_1_and_2 = 0`), so `peak_1` and `peak_2` are maximally dependent. Yet each endpoint beats its single neighbor with probability `1/2` (`0.500`) and each interior slot is the largest of three neighbors with probability `1/3` (`0.333`), so linearity still gives $2(1/2) + 2(1/3) = 5/3 \approx 1.67$ exactly.
+
+### Exercise 4
+
+Check that Putnam local-maxima formula $(n + 1) / 3$ across larger random permutations where full $n!$ enumeration is impossible. Replace the code in that chunk so that with random seed `1`, it simulates `15,000` random permutations at each length `n` in `2, 5, 11, 20, 50` and compares `formula_mean` (`(n + 1) / 3`) against `sim_mean` and `diff` (`sim_mean - formula_mean`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-4
+#| echo: false
+learnr2::question(
+  "Check that Putnam local-maxima formula (n + 1) / 3 across larger random permutations where full n! enumeration is impossible. Replace the code in that chunk so that with random seed 1, it simulates 15,000 random permutations at each length n in 2, 5, 11, 20, 50 and compares formula_mean ((n + 1) / 3) against sim_mean and diff (sim_mean - formula_mean). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-4-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(2L, 5L, 11L, 20L, 50L)) |>
+  mutate(
+    formula_mean = (n + 1) / 3,
+    sim_mean = map_dbl(n, function(len) {
+      mean(replicate(15000, {
+        x <- sample.int(len)
+        (x[1] > x[2]) +
+          (x[len] > x[len - 1]) +
+          if (len > 2) sum(x[2:(len - 1)] > x[1:(len - 2)] & x[2:(len - 1)] > x[3:len]) else 0L
+      }))
+    }),
+    diff = sim_mean - formula_mean
+  )
+```
+
+###
+
+At `n = 2`, every permutation of two distinct numbers has `1` peak (`diff = 0`), and from `n = 5` (`2.00`) through `n = 50` (`17.0` peaks on average, despite $50! \approx 3.04 \times 10^{64}$ orderings) every `15,000`-shuffle estimate lands within `0.0092` of $2(1/2) + (n - 2)(1/3) = (n + 1) / 3$.
+
+### Exercise 5
+
+Apply indicator linearity to the birthday problem on an equiprobable `365`-day calendar by assigning an indicator $I_{\{i, j\}}$ to each of the $\binom{k}{2}$ pairs of people. Replace the code in that chunk with a tibble for `k` in `10, 23, 27, 28, 50, 80` comparing `pairs` ($\binom{k}{2}$), `expected_pair_matches` (`pairs / 365`), and `prob_at_least_one` (`pbirthday(k)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-5
+#| echo: false
+learnr2::question(
+  "Apply indicator linearity to the birthday problem on an equiprobable 365-day calendar by assigning an indicator to each of the choose(k, 2) pairs of people. Replace the code in that chunk with a tibble for k in 10, 23, 27, 28, 50, 80 comparing pairs, expected_pair_matches (pairs / 365), and prob_at_least_one (pbirthday(k)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-5-answer
+#| echo: true
+tibble(k = c(10L, 23L, 27L, 28L, 50L, 80L)) |>
+  mutate(
+    pairs = choose(k, 2),
+    expected_pair_matches = pairs / 365,
+    prob_at_least_one = map_dbl(k, pbirthday)
+  )
+```
+
+###
+
+Expectation and collision probability answer distinct questions: at `k = 23`, `prob_at_least_one` crosses `0.507` while `expected_pair_matches` is `0.693` ($\approx \ln 2$). Expected matching pairs first exceed `1` at `k = 28` (`1.04`, up from `0.962` at `k = 27`), and by `k = 80` the room averages `8.66` matching pairs while probability cannot exceed `1.000`.
+
+### Exercise 6
+
+Turn from fixed-sample counts to Geometric waiting times, watching R's `0`-failure convention carefully. Replace the code in that chunk to build a tibble over `failures = 0:5` with `total_trials = failures + 1L` for success probability `p = 0.25`, comparing `r_dgeom` (`dgeom(failures, prob = 0.25)`), `story_pmf` ($0.75^{\text{failures}} \times 0.25$), and the common indexing bug `shifted_by_mistake` (`dgeom(total_trials, prob = 0.25)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-6
+#| echo: false
+learnr2::question(
+  "Turn from fixed-sample counts to Geometric waiting times, watching R's 0-failure convention carefully. Replace the code in that chunk to build a tibble over failures = 0:5 with total_trials = failures + 1L for success probability p = 0.25, comparing r_dgeom (dgeom(failures, prob = 0.25)), story_pmf (0.75^failures * 0.25), and the common indexing bug shifted_by_mistake (dgeom(total_trials, prob = 0.25)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-6-answer
+#| echo: true
+tibble(failures = 0:5) |>
+  mutate(
+    total_trials = failures + 1L,
+    r_dgeom = dgeom(failures, prob = 0.25),
+    story_pmf = 0.75^failures * 0.25,
+    shifted_by_mistake = dgeom(total_trials, prob = 0.25)
+  )
+```
+
+###
+
+In R, `dgeom(x, prob = p)` counts *failures before the first success* on `{0, 1, 2, ...}` with mean $q / p = 3$, so succeeding on trial `1` corresponds to `failures = 0` (`0.250`). Passing `total_trials` directly into `dgeom()` shifts every probability down by a factor of `1 - p = 0.75` (`0.188` instead of `0.250` on trial `1`) and drops `0.250` of total mass.
+
+### Exercise 7
+
+Verify the discrete memoryless property of $X \sim \text{Geom}(0.20)$ across dry spells of `elapsed_failures` in `0, 3, 5, 10`. Replace the code in that chunk to compute the conditional probability of waiting at least `4` *additional* failures `cond_prob_4_more` ($P(X \ge j + 4) / P(X \ge j)$ via `pgeom(..., lower.tail = FALSE)`), `fresh_prob_4_more` ($0.80^4$), and the conditional expected remaining failures `cond_remaining_mean` ($E(X - j \mid X \ge j)$ summed over `j:400`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-7
+#| echo: false
+learnr2::question(
+  "Verify the discrete memoryless property of X ~ Geom(0.20) across dry spells of elapsed_failures in 0, 3, 5, 10. Replace the code in that chunk to compute the conditional probability of waiting at least 4 additional failures cond_prob_4_more (P(X >= j + 4) / P(X >= j) via pgeom(..., lower.tail = FALSE)), fresh_prob_4_more (0.80^4), and the conditional expected remaining failures cond_remaining_mean (E(X - j | X >= j) summed over j:400). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-7-answer
+#| echo: true
+tibble(elapsed_failures = c(0L, 3L, 5L, 10L)) |>
+  mutate(
+    cond_prob_4_more = pgeom(elapsed_failures + 3, prob = 0.20, lower.tail = FALSE) /
+      pgeom(elapsed_failures - 1, prob = 0.20, lower.tail = FALSE),
+    fresh_prob_4_more = 0.80^4,
+    cond_remaining_mean = map_dbl(elapsed_failures, function(j) {
+      w <- dgeom(j:400, prob = 0.20)
+      sum((0:(400 - j)) * w) / sum(w)
+    })
+  )
+```
+
+###
+
+Whether `0` or `10` failures have already occurred, the chance of at least `4` more failures stays locked at `0.410` ($0.80^4$) and the expected remaining failures stays locked at `4.00` ($q / p = 0.80 / 0.20$). Conditioning on $X \ge j$ resets the Bernoulli sequence from scratch, proving $E(X) = 0 \cdot p + (1 + E(X)) q \implies E(X) = q / p$ in one line.
+
+### Exercise 8
+
+A Negative Binomial random variable $\text{NBin}(r, p)$ counts total failures before the $r$-th success, which the story decomposes into $r$ independent $\text{Geom}(p)$ waiting stages. Replace the code in that chunk so that with random seed `1` and `p = 0.25` across `r` in `1, 2, 4, 8`, it compares `formula_failures` ($r(1 - p) / p$), `formula_trials` ($r / p$), `dnbinom_mean` ($\sum_{x=0}^{400} x \, \text{dnbinom}(x, r, 0.25)$), and `sim_geom_sum` (the average of `20,000` sums of `r` independent `rgeom()` draws). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-8
+#| echo: false
+learnr2::question(
+  "A Negative Binomial random variable NBin(r, p) counts total failures before the r-th success, which the story decomposes into r independent Geom(p) waiting stages. Replace the code in that chunk so that with random seed 1 and p = 0.25 across r in 1, 2, 4, 8, it compares formula_failures (r * (1 - p) / p), formula_trials (r / p), dnbinom_mean (summed over 0:400 with dnbinom()), and sim_geom_sum (the average of 20,000 sums of r independent rgeom() draws). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-8-answer
+#| echo: true
+set.seed(1)
+tibble(r = c(1L, 2L, 4L, 8L)) |>
+  mutate(
+    formula_failures = r * (1 - 0.25) / 0.25,
+    formula_trials = r / 0.25,
+    dnbinom_mean = map_dbl(r, ~ sum((0:400) * dnbinom(0:400, size = .x, prob = 0.25))),
+    sim_geom_sum = map_dbl(r, ~ mean(colSums(matrix(rgeom(20000 * .x, prob = 0.25), nrow = .x))))
+  )
+```
+
+###
+
+Like `dgeom()`, R's `dnbinom(x, size = r, prob = p)` counts *failures* (`3, 6, 12, 24` on average for `r = 1, 2, 4, 8`), while total trials add the `r` successes themselves (`4, 8, 16, 32`). Summing `r` independent `Geom(0.25)` failure counts reproduces `dnbinom_mean` within `0.10` across all four rows (`3.04`, `5.94`, `12.0`, `24.1`).
+
+### Exercise 9
+
+Now allow the success probability to shrink after every new discovery: in the *Coupon Collector* problem with `n = 10` equally likely types, stage `k` (`1` through `10`) waits for the `k`-th distinct type while `10 - k + 1` unseen types remain. Replace the code in that chunk to list `stage = 1:10`, `new_prob` (`(10 - stage + 1) / 10`), `stage_mean` (`1 / new_prob` draws including the discovery), `cum_expected_draws`, and `pct_of_total` (`100 * stage_mean / sum(stage_mean)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-9
+#| echo: false
+learnr2::question(
+  "In the Coupon Collector problem with n = 10 equally likely types, stage k (1 through 10) waits for the k-th distinct type while 10 - k + 1 unseen types remain. Replace the code in that chunk to list stage = 1:10, new_prob ((10 - stage + 1) / 10), stage_mean (1 / new_prob draws including the discovery), cum_expected_draws, and pct_of_total (100 * stage_mean / sum(stage_mean)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-9-answer
+#| echo: true
+tibble(stage = 1:10) |>
+  mutate(
+    new_prob = (10 - stage + 1) / 10,
+    stage_mean = 1 / new_prob,
+    cum_expected_draws = cumsum(stage_mean),
+    pct_of_total = 100 * stage_mean / sum(stage_mean)
+  ) |>
+  print(n = 10)
+```
+
+###
+
+Collecting the first half of the set (`5` types) takes only `6.46` expected draws (`22.0%` of the `29.3`-draw total), whereas hunting the single final `10`-th coupon at `new_prob = 0.10` averages `10.0` draws by itself (`34.1%` of total effort). The final two coupons (`stages 9` and `10`) account for `51.2%` of the entire expected wait.
+
+### Exercise 10
+
+Track how total expected coupon draws $n H_n = n \sum_{j=1}^n \frac{1}{j}$ scale as set size `n` grows. Replace the code in that chunk so that with random seed `1` across `n` in `5, 10, 12, 25, 50`, it compares `exact_expected` ($n H_n$), Euler's harmonic approximation `harmonic_approx` ($n (\ln n + 0.5772157) + 0.5$), and `sim_mean` across `20,000` simulated collections (summing `n` independent Geometric stage waits `n + rgeom()`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-10
+#| echo: false
+learnr2::question(
+  "Track how total expected coupon draws n * H_n scale as set size n grows. Replace the code in that chunk so that with random seed 1 across n in 5, 10, 12, 25, 50, it compares exact_expected (n * H_n), Euler's harmonic approximation harmonic_approx (n * (log(n) + 0.5772157) + 0.5), and sim_mean across 20,000 simulated collections (summing n independent Geometric stage waits). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-10-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(5L, 10L, 12L, 25L, 50L)) |>
+  mutate(
+    exact_expected = map_dbl(n, ~ .x * sum(1 / seq_len(.x))),
+    harmonic_approx = n * (log(n) + 0.5772157) + 0.5,
+    sim_mean = map_dbl(
+      n,
+      ~ mean(.x + colSums(matrix(rgeom(20000 * .x, prob = (.x:1) / .x), nrow = .x)))
+    )
+  )
+```
+
+###
+
+Because $H_n \approx \ln n + \gamma$, doubling the collection tenfold from `n = 5` to `n = 50` multiplies expected draws nearly twentyfold from `11.4` to `225.0` ($O(n \log n)$ growth rather than $O(n)$). Euler's approximation matches $n H_n$ to three significant digits even at `n = 5` (`11.4` vs `11.4`) and `n = 12` (`37.2` vs `37.2`).
+
+### Exercise 11
+
+Make a rough plot of the full waiting-time distribution for collecting all `n = 12` coupon types (such as all `12` birth months). Replace the code in that chunk so that with random seed `1`, it simulates `20,000` collections of `12` types via `12L + colSums(matrix(rgeom(20000 * 12, prob = (12:1) / 12), nrow = 12))`, filters `draws <= 85`, computes `sim_prob = n / 20000`, and plots `sim_prob` as columns with a dashed vertical line at $12 H_{12}$. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-11
+#| echo: false
+learnr2::question(
+  "Make a rough plot of the full waiting-time distribution for collecting all n = 12 coupon types. Replace the code in that chunk so that with random seed 1, it simulates 20,000 collections of 12 types via 12L + colSums(matrix(rgeom(20000 * 12, prob = (12:1) / 12), nrow = 12)), filters draws <= 85, computes sim_prob = n / 20000, and plots sim_prob as columns with a dashed vertical line at 12 * H_12. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-11-answer
+#| echo: true
+#| fig-alt: "Bar chart of simulated probabilities for total draws needed to collect all 12 coupon types from 12 to 85 across 20,000 trials, with a dashed vertical line at 37.24 draws. Probabilities rise steeply from near zero at 12 draws to a peak of 0.037 at 29 draws, then trail off in a long right-skewed tail past 50 to 85 draws."
+set.seed(1)
+tibble(draws = 12L + colSums(matrix(rgeom(20000 * 12, prob = (12:1) / 12), nrow = 12))) |>
+  filter(draws <= 85) |>
+  count(draws) |>
+  mutate(sim_prob = n / 20000) |>
+  ggplot(aes(x = draws, y = sim_prob)) +
+  geom_col(fill = "steelblue", alpha = 0.8) +
+  geom_vline(xintercept = 12 * sum(1 / (1:12)), linetype = "dashed")
+```
+
+###
+
+Notice the pronounced right skew: the modal wait sits near `29` draws (`3.72%`), well to the left of the dashed mean line at `37.24` draws, because the final `Geom(1/12)` stage adds an exponential-like right tail stretching past `80` draws.
+
+### Exercise 12
+
+Polish that `12`-coupon waiting-time distribution into a finished chart. Keep random seed `1` with `20,000` collections filtered to `draws <= 85` (`99.3%` of draws), format the y-axis as percentages, mark both the simulated median (`35` draws) and exact expectation (`37.2` draws) with labeled vertical lines in a top legend, apply `theme_minimal()`, and add a title, a takeaway subtitle citing the `37.2` mean, `35.0` median, and `14.7%` tail above `50` draws, readable axis titles, and a source caption noting the `draws <= 85` window. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-12
+#| echo: false
+learnr2::question(
+  "Polish that 12-coupon waiting-time distribution into a finished chart. Keep random seed 1 with 20,000 collections filtered to draws <= 85 (99.3% of draws), format the y-axis as percentages, mark both the simulated median (35 draws) and exact expectation (37.2 draws) with labeled vertical lines in a top legend, apply theme_minimal(), and add a title, a takeaway subtitle citing the 37.2 mean, 35.0 median, and 14.7% tail above 50 draws, readable axis titles, and a source caption noting the draws <= 85 window. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-12-answer
+#| echo: true
+#| fig-alt: "Bar chart of total draws (12 to 85) needed to collect all 12 coupon types across 20,000 simulations with percentage y-axis labels, a green dotted line at the median of 35.0 draws, and a red dashed line at the exact mean of 37.2 draws. Bars peak near 3.7% around 29 to 32 draws while a long right tail puts 14.7% of collections above 50 draws."
+set.seed(1)
+tibble(draws = 12L + colSums(matrix(rgeom(20000 * 12, prob = (12:1) / 12), nrow = 12))) |>
+  filter(draws <= 85) |>
+  count(draws) |>
+  mutate(sim_prob = n / 20000) |>
+  ggplot(aes(x = draws, y = sim_prob)) +
+  geom_col(fill = "#2b6cb0", alpha = 0.85, width = 0.85) +
+  geom_vline(aes(xintercept = 35, color = "Median (35.0 Draws)"), linetype = "dotted", linewidth = 0.9) +
+  geom_vline(
+    aes(xintercept = 12 * sum(1 / (1:12)), color = "Exact Mean (37.2 Draws)"),
+    linetype = "dashed",
+    linewidth = 0.9
+  ) +
+  scale_y_continuous(labels = label_percent()) +
+  scale_color_manual(
+    name = NULL,
+    values = c("Median (35.0 Draws)" = "#2f855a", "Exact Mean (37.2 Draws)" = "#c53030")
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Total Draws Needed to Collect All 12 Coupon Types",
+    subtitle = "Right-skewed final-coupon waits pull the mean (37.2) above the median (35.0), with 14.7% exceeding 50 draws",
+    x = "Total Draws Until Complete Set of 12 Types",
+    y = "Share of Simulations",
+    caption = "Source: 20,000 simulated 12-coupon collections (seed = 1, 99.3% of draws <= 85 shown)"
+  )
+```
+
+###
+
+Decomposing $T = T_1 + \dots + T_{12}$ into `12` independent Geometric waits gives the exact center of mass $12 H_{12} = 37.24$ immediately, while simulating those `12` stages reveals that `14.7%` of collectors wait past `50` draws (`0.72%` past `85` draws).
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze linearity, indicator bridges, and waiting times
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: linearity-of-expectation-indicator-bridges-and-waiting-time-stories-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze linearity, indicator bridges, and waiting times In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9f41c82 (HEAD -> main, origin/main) Analyze linearity, indicator bridges, and waiting times
+4d10a3b Initial commit
+```
+
+###
+
+Linearity gives the exact first moment $E(X)$ regardless of dependence, whereas understanding spread and tail risk requires second moments and full rare-event approximations.
+
+## Variance, binomial spread, and the Poisson paradigm
+
+Two distributions with identical expectation can have completely different dispersion around that mean, measured by variance $\text{Var}(X) = E((X - E(X))^2) = E(X^2) - (E(X))^2$ and standard deviation $\text{SD}(X) = \sqrt{\text{Var}(X)}$. Unlike expectation, variance ignores additive shifts, scales quadratically, depends on correlation between summands, and meets expectation at $\text{Var}(X) = E(X) = \lambda$ under the Poisson paradigm for rare, weakly dependent events.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` comparing three symmetric distributions on `x` in `-4, -2, 0, 2, 4`: `"1. Concentrated"` (`0.02, 0.18, 0.60, 0.18, 0.02`), `"2. Uniform"` (`0.20` each), and `"3. Polarized"` (`0.45, 0.05, 0.00, 0.05, 0.45`). Summarize `mean_x`, `centered_var` ($\sum (x - \mu)^2 p(x)$), `shortcut_var` ($E(X^2) - (E(X))^2$), and `sd_x` ($\sqrt{\text{Var}(X)}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd comparing three symmetric distributions on x in -4, -2, 0, 2, 4: \"1. Concentrated\" (0.02, 0.18, 0.60, 0.18, 0.02), \"2. Uniform\" (0.20 each), and \"3. Polarized\" (0.45, 0.05, 0.00, 0.05, 0.45). Summarize mean_x, centered_var, shortcut_var (E(X^2) - (E(X))^2), and sd_x. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-1-answer
+#| echo: true
+tribble(
+  ~distribution,     ~`x = -4`, ~`x = -2`, ~`x = 0`, ~`x = 2`, ~`x = 4`,
+  "1. Concentrated", 0.02,      0.18,      0.60,     0.18,     0.02,
+  "2. Uniform",      0.20,      0.20,      0.20,     0.20,     0.20,
+  "3. Polarized",    0.45,      0.05,      0.00,     0.05,     0.45
+) |>
+  pivot_longer(-distribution, names_to = "label", values_to = "prob") |>
+  mutate(x = parse_number(label)) |>
+  group_by(distribution) |>
+  summarize(
+    mean_x = sum(x * prob),
+    centered_var = sum((x - mean_x)^2 * prob),
+    shortcut_var = sum(x^2 * prob) - mean_x^2,
+    sd_x = sqrt(shortcut_var),
+    .groups = "drop"
+  )
+```
+
+###
+
+All three distributions share `mean_x = 0`, yet `shortcut_var` (matching `centered_var` identically) jumps more than sevenfold from `2.08` (`sd_x = 1.44`) to `8.00` (`2.83`) and `14.8` (`3.85`) as mass moves toward $\pm 4$. Taking the square root returns `sd_x` from squared units back to the original `-4` to `4` scale of `x`.
+
+### Exercise 2
+
+Test shift invariance, quadratic scaling $\text{Var}(c X + a) = c^2 \text{Var}(X)$, and why variance is *not* universally linear across dependent summands by enumerating all `36` ordered rolls `(d1, d2)` of two fair six-sided dice. Replace the code in that chunk to summarize exact population `mean_val`, `exact_var` (`mean((value - mean(value))^2)`), and `exact_sd` for `"1. Single die (d1)"`, `"2. Shifted (d1 + 10)"`, `"3. Scaled (3 * d1 - 5)"`, `"4. Two independent dice (d1 + d2)"`, and `"5. Doubled same die (2 * d1)"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-2
+#| echo: false
+learnr2::question(
+  "Test shift invariance, quadratic scaling Var(cX + a) = c^2 Var(X), and why variance is not universally linear across dependent summands by enumerating all 36 ordered rolls (d1, d2) of two fair six-sided dice. Replace the code in that chunk to summarize exact population mean_val, exact_var, and exact_sd for \"1. Single die (d1)\", \"2. Shifted (d1 + 10)\", \"3. Scaled (3 * d1 - 5)\", \"4. Two independent dice (d1 + d2)\", and \"5. Doubled same die (2 * d1)\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-2-answer
+#| echo: true
+expand_grid(d1 = 1:6, d2 = 1:6) |>
+  transmute(
+    `1. Single die (d1)` = d1,
+    `2. Shifted (d1 + 10)` = d1 + 10,
+    `3. Scaled (3 * d1 - 5)` = 3 * d1 - 5,
+    `4. Two independent dice (d1 + d2)` = d1 + d2,
+    `5. Doubled same die (2 * d1)` = 2 * d1
+  ) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "value") |>
+  group_by(variable) |>
+  summarize(
+    mean_val = mean(value),
+    exact_var = mean((value - mean(value))^2),
+    exact_sd = sqrt(exact_var),
+    .groups = "drop"
+  )
+```
+
+###
+
+Adding `10` shifts `mean_val` from `3.5` to `13.5` while leaving `exact_var` unchanged at `35/12 = 2.92`, whereas `3 * d1 - 5` multiplies variance by $3^2 = 9$ (`26.2`) and SD by `3` (`5.12`). Crucially, rolling two independent dice (`d1 + d2`) and doubling a single die (`2 * d1`) share the exact same mean (`7.0`), yet doubling one die produces *twice* the variance (`11.7` vs `5.83`) because the two copies of `d1` never cancel each other out.
+
+### Exercise 3
+
+For $X \sim \text{Bin}(n, p)$, summing $n$ independent $\text{Bern}(p)$ indicators each with variance $E(I^2) - (E(I))^2 = p - p^2 = p(1 - p)$ yields $\text{Var}(X) = n p (1 - p)$. Replace the code in that chunk to evaluate `n = 40` trials across `p` in `0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95`, comparing `mean_x` (`40 * p`), `pmf_var` ($\sum_{x=0}^{40} x^2 \, \text{dbinom}(x, 40, p) - (40 p)^2$), `indicator_var` (`40 * p * (1 - p)`), and `sd_x`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-3
+#| echo: false
+learnr2::question(
+  "Evaluate Binomial variance across p in 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95 for n = 40 trials, comparing mean_x (40 * p), pmf_var, indicator_var (40 * p * (1 - p)), and sd_x. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-3-answer
+#| echo: true
+tibble(p = c(0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95)) |>
+  mutate(
+    mean_x = 40 * p,
+    pmf_var = map_dbl(p, ~ sum((0:40)^2 * dbinom(0:40, size = 40, prob = .x)) - (40 * .x)^2),
+    indicator_var = 40 * p * (1 - p),
+    sd_x = sqrt(indicator_var)
+  )
+```
+
+###
+
+Binomial variance traces a symmetric parabola $40 p (1 - p)$ peaking at `p = 0.50` (`indicator_var = 10.0`, `sd_x = 3.16`) where per-trial uncertainty is maximal, and dropping to `1.90` (`sd_x = 1.38`) at both `p = 0.05` and `p = 0.95`. Because counting failures $n - X \sim \text{Bin}(n, 1 - p)$ simply flips and shifts $X$, `p` and `1 - p` always share identical spread (`7.50` at `0.25` and `0.75`).
+
+### Exercise 4
+
+Check how waiting-time variance behaves for $X \sim \text{NBin}(r, p)$ (`r = 3` target successes), where $r$ independent $\text{Geom}(p)$ failure counts each contribute variance $(1 - p) / p^2$. Replace the code in that chunk so that with random seed `1` across `p` in `0.50, 0.25, 0.10, 0.05`, it computes `exact_mean` ($3(1 - p) / p$), `exact_var` ($3(1 - p) / p^2$), `exact_sd`, `sim_var` (`var(rnbinom(20000, size = 3, prob = p))`), and the dispersion ratio `var_to_mean` (`exact_var / exact_mean`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-4
+#| echo: false
+learnr2::question(
+  "Check how waiting-time variance behaves for X ~ NBin(3, p) across p in 0.50, 0.25, 0.10, 0.05. Replace the code in that chunk so that with random seed 1, it computes exact_mean (3 * (1 - p) / p), exact_var (3 * (1 - p) / p^2), exact_sd, sim_var (var(rnbinom(20000, size = 3, prob = p))), and var_to_mean (exact_var / exact_mean). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-4-answer
+#| echo: true
+set.seed(1)
+tibble(p = c(0.50, 0.25, 0.10, 0.05)) |>
+  mutate(
+    exact_mean = 3 * (1 - p) / p,
+    exact_var = 3 * (1 - p) / p^2,
+    exact_sd = sqrt(exact_var),
+    sim_var = map_dbl(p, ~ var(rnbinom(20000, size = 3, prob = .x))),
+    var_to_mean = exact_var / exact_mean
+  )
+```
+
+###
+
+Whereas Binomial counts are always *underdispersed* ($\text{Var}(X) / E(X) = 1 - p < 1$), Negative Binomial failure counts are *overdispersed* with `var_to_mean` equal to $1 / p > 1$ (`2`, `4`, `10`, and `20`). At `p = 0.05`, waiting for `3` rare successes averages `57` failures with variance `1,140` (`sim_var = 1,129`, `exact_sd = 33.8`).
+
+### Exercise 5
+
+Between Binomial underdispersion ($\text{Var} < E$) and Negative Binomial overdispersion ($\text{Var} > E$) sits the $\text{Pois}(\lambda)$ distribution $P(X = k) = e^{-\lambda} \lambda^k / k!$ on $k \in \{0, 1, 2, \dots\}$. Replace the code in that chunk across `lambda` in `0.5, 1.0, 3.0, 7.5` (summing over `0:60` via `dpois()`) to verify `sum_pmf`, `mean_k`, `var_k`, `prob_at_floor` (`dpois(floor(lambda), lambda)`), and `prob_one_below` (`dpois(floor(lambda) - 1, lambda)` when `floor(lambda) >= 1`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-5
+#| echo: false
+learnr2::question(
+  "Inspect the Pois(lambda) distribution across lambda in 0.5, 1.0, 3.0, 7.5 (summing over 0:60 via dpois()) to verify sum_pmf, mean_k, var_k, prob_at_floor (dpois(floor(lambda), lambda)), and prob_one_below (dpois(floor(lambda) - 1, lambda) when floor(lambda) >= 1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-5-answer
+#| echo: true
+tibble(lambda = c(0.5, 1.0, 3.0, 7.5)) |>
+  mutate(
+    sum_pmf = map_dbl(lambda, ~ sum(dpois(0:60, lambda = .x))),
+    mean_k = map_dbl(lambda, ~ sum((0:60) * dpois(0:60, lambda = .x))),
+    var_k = map_dbl(lambda, ~ sum((0:60)^2 * dpois(0:60, lambda = .x)) - .x^2),
+    prob_at_floor = dpois(floor(lambda), lambda = lambda),
+    prob_one_below = ifelse(floor(lambda) >= 1, dpois(floor(lambda) - 1, lambda = lambda), NA_real_)
+  )
+```
+
+###
+
+Because $\sum_{k=0}^\infty \lambda^k / k! = e^\lambda$, every `sum_pmf` equals `1` and both `mean_k` and `var_k` equal $\lambda$ (`0.5`, `1.0`, `3.0`, `7.5`). Notice too that the consecutive ratio $P(X = k) / P(X = k - 1) = \lambda / k$ equals `1` whenever $\lambda$ is a positive integer, producing tied twin modes at $\lambda - 1$ and $\lambda$ (`0.368` at `0` and `1` for $\lambda = 1$, and `0.224` at `2` and `3` for $\lambda = 3$).
+
+### Exercise 6
+
+Track how $\text{Bin}(n, \lambda / n)$ converges to $\text{Pois}(\lambda)$ when expected count $\lambda = 3$ is held fixed while `n` grows across `10, 30, 100, 500, 2000`. Replace the code in that chunk to compute `p = 3 / n`, `binom_var` (`n * p * (1 - p)`), `binom_p0`, `pois_p0` (`dpois(0, 3)`), and total variation distance `tv_distance` ($\frac{1}{2} \sum_{k=0}^n |\text{dbinom}(k, n, p) - \text{dpois}(k, 3)|$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-6
+#| echo: false
+learnr2::question(
+  "Track how Bin(n, 3 / n) converges to Pois(3) across n in 10, 30, 100, 500, 2000. Replace the code in that chunk to compute p = 3 / n, binom_var (n * p * (1 - p)), binom_p0, pois_p0 (dpois(0, 3)), and total variation distance tv_distance (0.5 * sum(abs(dbinom(0:n, n, p) - dpois(0:n, 3)))). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-6-answer
+#| echo: true
+tibble(n = c(10L, 30L, 100L, 500L, 2000L)) |>
+  mutate(
+    p = 3 / n,
+    binom_var = n * p * (1 - p),
+    binom_p0 = dbinom(0, size = n, prob = p),
+    pois_p0 = dpois(0, lambda = 3),
+    tv_distance = map2_dbl(
+      n,
+      p,
+      ~ 0.5 * sum(abs(dbinom(0:.x, size = .x, prob = .y) - dpois(0:.x, lambda = 3)))
+    )
+  )
+```
+
+###
+
+As $p = 3 / n$ shrinks toward `0`, `binom_var` ($3(1 - 3/n)$) rises from `2.10` at `n = 10` to `2.98` at `n = 500` and `3.00` at `n = 2000`, while `(1 - 3/n)^n` approaches $e^{-3} = 0.0498$. Total variation distance shrinks inversely with `n`, dropping from `0.0863` (`n = 10`) to `0.00761` (`n = 100`) and `0.000376` (`n = 2000`).
+
+### Exercise 7
+
+Inspect that rare-event match term by term for a batch of `n = 500` manufactured sensors each carrying defect probability `p = 0.004` ($\lambda = 2$). Replace the code in that chunk with a tibble over `k = 0:8` showing `binom_prob` (`dbinom(k, size = 500, prob = 0.004)`), `pois_prob` (`dpois(k, lambda = 2)`), and `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-7
+#| echo: false
+learnr2::question(
+  "Inspect the rare-event match term by term for n = 500 manufactured sensors each carrying defect probability p = 0.004 (lambda = 2). Replace the code in that chunk with a tibble over k = 0:8 showing binom_prob (dbinom(k, size = 500, prob = 0.004)), pois_prob (dpois(k, lambda = 2)), and abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-7-answer
+#| echo: true
+tibble(k = 0:8) |>
+  mutate(
+    binom_prob = dbinom(k, size = 500, prob = 0.004),
+    pois_prob = dpois(k, lambda = 2),
+    abs_diff = abs(binom_prob - pois_prob)
+  ) |>
+  print(n = 9)
+```
+
+###
+
+Every individual defect count from `0` (`0.135` vs `0.135`) through the twin modes at `1` and `2` (`0.271` each) out to `8` (`0.000835` vs `0.000859`) agrees to within `0.000543`. Crucially, $\text{Pois}(2)$ depends only on the product $\lambda = np = 2$, even if `n` and `p` are unknown separately.
+
+### Exercise 8
+
+The *Poisson paradigm* extends beyond independent trials to sums of rare, weakly dependent indicators—provided those indicators do not fire in simultaneous clumps. Test two candidate indicator bridges for a *triple birthday* (`3+` people sharing one day on a `365`-day calendar) across `k` in `35, 50, 65, 88, 100`: person-trios `lambda_trios = choose(k, 3) / 365^2` versus calendar days `lambda_days = 365 * (1 - pbinom(2, size = k, prob = 1 / 365))`, comparing `pois_trio_prob` ($1 - e^{-\lambda_{\text{trios}}}$) and `pois_day_prob` ($1 - e^{-\lambda_{\text{days}}}$) against `pbirthday_3` (`pbirthday(k, coincident = 3)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-8
+#| echo: false
+learnr2::question(
+  "Test two candidate indicator bridges for a triple birthday across k in 35, 50, 65, 88, 100: person-trios lambda_trios = choose(k, 3) / 365^2 versus calendar days lambda_days = 365 * (1 - pbinom(2, size = k, prob = 1 / 365)), comparing pois_trio_prob (1 - exp(-lambda_trios)) and pois_day_prob (1 - exp(-lambda_days)) against pbirthday_3 (pbirthday(k, coincident = 3)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-8-answer
+#| echo: true
+tibble(k = c(35L, 50L, 65L, 88L, 100L)) |>
+  mutate(
+    lambda_trios = choose(k, 3) / 365^2,
+    lambda_days = 365 * (1 - pbinom(2, size = k, prob = 1 / 365)),
+    pois_trio_prob = 1 - exp(-lambda_trios),
+    pois_day_prob = 1 - exp(-lambda_days),
+    pbirthday_3 = map_dbl(k, ~ pbirthday(.x, coincident = 3))
+  )
+```
+
+###
+
+At `k = 35`, `4`-person collisions are negligible so both bridges match `0.0487` closely (`0.0479` and `0.0450`), whereas by `k = 88` `pois_trio_prob` overshoots to `0.561` while `pois_day_prob` lands at `0.500` right beside `0.510`. Whenever `4` people share one birthday, $\binom{4}{3} = 4$ person-trio indicators fire in a single clump, whereas calendar-day indicators $I(C_d \ge 3)$ count that day once (`lambda_days = 0.692` $\approx \ln 2$).
+
+### Exercise 9
+
+Confirm that clumping mechanism directly by simulating `10,000` rooms of `k = 88` people with random seed `1`. Replace the code in that chunk to tabulate daily counts `cts` in each room, record both `days_3plus` (`sum(cts >= 3L)`) and matching person-`trios` (`sum(choose(cts[cts >= 3L], 3L))`), and print a six-row table over `count = 0:5` comparing `sim_trios_prob`, `sim_days_prob`, and `pois_day_pmf` (`dpois(count, lambda = 365 * (1 - pbinom(2, 88, 1 / 365)))`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-9
+#| echo: false
+learnr2::question(
+  "Confirm that clumping mechanism directly by simulating 10,000 rooms of k = 88 people with random seed 1. Replace the code in that chunk to tabulate daily counts cts in each room, record both days_3plus (sum(cts >= 3L)) and matching person-trios (sum(choose(cts[cts >= 3L], 3L))), and print a six-row table over count = 0:5 comparing sim_trios_prob, sim_days_prob, and pois_day_pmf. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-9-answer
+#| echo: true
+set.seed(1)
+tibble(room = 1:10000) |>
+  mutate(
+    cts = map(room, ~ tabulate(sample.int(365, 88, replace = TRUE), nbins = 365)),
+    days_3plus = map_int(cts, ~ sum(.x >= 3L)),
+    trios = map_dbl(cts, ~ sum(choose(.x[.x >= 3L], 3L)))
+  ) |>
+  reframe(
+    count = 0:5,
+    sim_trios_prob = map_dbl(0:5, ~ mean(trios == .x)),
+    sim_days_prob = map_dbl(0:5, ~ mean(days_3plus == .x)),
+    pois_day_pmf = dpois(0:5, lambda = 365 * (1 - pbinom(2, size = 88, prob = 1 / 365)))
+  )
+```
+
+###
+
+Look at `count = 4` vs `count = 3` in `sim_trios_prob`: `P(trios = 4) = 0.0226` actually *exceeds* `P(trios = 3) = 0.0214` because a single `4`-way birthday jumps `trios` from `0` straight to `4`! De-clumping by calendar day (`sim_days_prob`) removes that spike completely and tracks `Pois(0.692)` (`0.496, 0.354, 0.121, 0.0250, 0.0033` vs `0.500, 0.346, 0.120, 0.0277, 0.00479`) within `0.008` everywhere.
+
+### Exercise 10
+
+Contrast three valid Poisson-paradigm regimes near $\lambda = 1$ against a deliberate clumped counterexample. Replace the code in that chunk so that with random seed `1` across `10,000` simulated trials each, it summarizes `sim_mean`, `sim_var`, `sim_p0` (`P(X = 0)`), and `pois_1_p0` ($e^{-1}$) for `"1. Rare Binomial (n = 500, p = 0.002)"`, `"2. Card Matches (50-card shuffle)"`, `"3. Triple-Birthday Days (k = 100)"` (where $\lambda_{\text{days}} = 0.996$), and `"4. Clumped Pairs (2 * Pois(0.5))"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-10
+#| echo: false
+learnr2::question(
+  "Contrast three valid Poisson-paradigm regimes near lambda = 1 against a deliberate clumped counterexample. Replace the code in that chunk so that with random seed 1 across 10,000 simulated trials each, it summarizes sim_mean, sim_var, sim_p0 (P(X = 0)), and pois_1_p0 (exp(-1)) for \"1. Rare Binomial (n = 500, p = 0.002)\", \"2. Card Matches (50-card shuffle)\", \"3. Triple-Birthday Days (k = 100)\", and \"4. Clumped Pairs (2 * Pois(0.5))\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-10-answer
+#| echo: true
+set.seed(1)
+tibble(
+  model = c(
+    "1. Rare Binomial (n = 500, p = 0.002)",
+    "2. Card Matches (50-card shuffle)",
+    "3. Triple-Birthday Days (k = 100)",
+    "4. Clumped Pairs (2 * Pois(0.5))"
+  ),
+  draws = list(
+    rbinom(10000, size = 500, prob = 0.002),
+    replicate(10000, sum(sample.int(50) == 1:50)),
+    replicate(10000, sum(tabulate(sample.int(365, 100, replace = TRUE), nbins = 365) >= 3L)),
+    2L * rpois(10000, lambda = 0.5)
+  )
+) |>
+  mutate(
+    sim_mean = map_dbl(draws, mean),
+    sim_var = map_dbl(draws, var),
+    sim_p0 = map_dbl(draws, ~ mean(.x == 0)),
+    pois_1_p0 = exp(-1)
+  ) |>
+  select(-draws)
+```
+
+###
+
+The first three models all keep `sim_var` (`1.00`, `0.972`, `0.893`) close to `sim_mean` (`1.01`, `0.976`, `0.984`) and `sim_p0` (`0.370`, `0.376`, `0.355`) close to $e^{-1} = 0.368$. By contrast, `"4. Clumped Pairs (2 * Pois(0.5))"` has the exact same mean (`0.982`) yet doubles variance to `1.93` and lifts `P(X = 0)` to $e^{-0.5} = 0.609$ because events arrive in simultaneous pairs.
+
+### Exercise 11
+
+Make a rough three-panel comparison plot at the `k = 88` triple-birthday rate $\lambda = 365(1 - P(\text{Bin}(88, 1/365) \le 2)) = 0.692$. Replace the code in that chunk so that with random seed `1` and `10,000` simulated `88`-person rooms across `days = 0:5`, it facets three bar distributions—`"Coarse Binomial (n = 2, p = 0.346)"`, `"Rare Binomial (n = 500, p = 0.00138)"`, and `"Triple-Birthday Days (k = 88)"`—overlaid with points and a line for `dpois(days, lambda)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-11
+#| echo: false
+learnr2::question(
+  "Make a rough three-panel comparison plot at the k = 88 triple-birthday rate lambda = 0.692. Replace the code in that chunk so that with random seed 1 and 10,000 simulated 88-person rooms across days = 0:5, it facets three bar distributions---\"Coarse Binomial (n = 2, p = 0.346)\", \"Rare Binomial (n = 500, p = 0.00138)\", and \"Triple-Birthday Days (k = 88)\"---overlaid with points and a line for dpois(days, lambda). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-11-answer
+#| echo: true
+#| fig-alt: "Three-panel bar and line chart across counts 0 to 5 comparing Coarse Binomial (n = 2, p = 0.346), Rare Binomial (n = 500, p = 0.00138), and simulated Triple-Birthday Days (k = 88) against the Poisson(0.692) curve. Coarse Binomial peaks too high at 1 (0.453 versus 0.346) and hits 0 above 2, whereas both Rare Binomial and Triple-Birthday Days sit right on the Poisson curve starting near 0.500 at 0."
+set.seed(1)
+tibble(
+  days = replicate(10000, sum(tabulate(sample.int(365, 88, replace = TRUE), nbins = 365) >= 3L))
+) |>
+  count(days, name = "rooms") |>
+  complete(days = 0:5, fill = list(rooms = 0)) |>
+  filter(days <= 5) |>
+  mutate(
+    lambda = 365 * (1 - pbinom(2, size = 88, prob = 1 / 365)),
+    `Coarse Binomial (n = 2, p = 0.346)` = dbinom(days, size = 2, prob = lambda / 2),
+    `Rare Binomial (n = 500, p = 0.00138)` = dbinom(days, size = 500, prob = lambda / 500),
+    `Triple-Birthday Days (k = 88)` = rooms / 10000,
+    pois_limit = dpois(days, lambda = lambda)
+  ) |>
+  pivot_longer(
+    c(
+      `Coarse Binomial (n = 2, p = 0.346)`,
+      `Rare Binomial (n = 500, p = 0.00138)`,
+      `Triple-Birthday Days (k = 88)`
+    ),
+    names_to = "regime",
+    values_to = "prob"
+  ) |>
+  ggplot(aes(x = days, y = prob)) +
+  geom_col(fill = "steelblue", alpha = 0.75) +
+  geom_line(aes(y = pois_limit)) +
+  geom_point(aes(y = pois_limit), size = 2) +
+  facet_wrap(~ regime)
+```
+
+###
+
+Even though all three panels share $\lambda = 0.692$, `"Coarse Binomial (n = 2, p = 0.346)"` has large trial probability `p = 0.346`, pushing its mode to `1` (`45.3%`) instead of `0` (`42.8%`) and truncating counts above `2`, while both rare regimes hug the `Poisson(0.692)` curve.
+
+### Exercise 12
+
+Polish that three-panel Poisson-paradigm comparison into a publication-ready graphic. Keep random seed `1` with `10,000` rooms across `0:5`, order the panels from coarse Binomial to rare Binomial to dependent triple-birthday days, format the y-axis as percentages, add a clean top legend distinguishing the bars from the `Poisson(0.692)` reference curve, apply `theme_minimal()`, and add a title, a takeaway subtitle citing the `49.6%` simulated (`50.0%` Poisson) zero-count share vs `42.8%` coarse Binomial, human-readable axis titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-12
+#| echo: false
+learnr2::question(
+  "Polish that three-panel Poisson-paradigm comparison into a publication-ready graphic. Keep random seed 1 with 10,000 rooms across 0:5, order the panels from coarse Binomial to rare Binomial to dependent triple-birthday days, format the y-axis as percentages, add a clean top legend distinguishing the bars from the Poisson(0.692) reference curve, apply theme_minimal(), and add a title, a takeaway subtitle citing the 49.6% simulated (50.0% Poisson) zero-count share vs 42.8% coarse Binomial, human-readable axis titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: variance-binomial-spread-and-the-poisson-paradigm-12-answer
+#| echo: true
+#| fig-alt: "Faceted three-panel bar and line chart across event counts 0 to 5 with percentage y-axis labels comparing Coarse Binomial (n = 2, p = 0.346), Rare Binomial (n = 500, p = 0.00138), and Triple-Birthday Days (k = 88) in blue bars against the red Poisson(0.692) curve. Coarse Binomial understates count 0 at 42.8% and overstates count 1 at 45.3%, whereas Rare Binomial (50.0%, 34.7%, 12.0%) and Triple-Birthday Days (49.6%, 35.4%, 12.1%) match Poisson(0.692) within 0.8 percentage points."
+set.seed(1)
+tibble(
+  days = replicate(10000, sum(tabulate(sample.int(365, 88, replace = TRUE), nbins = 365) >= 3L))
+) |>
+  count(days, name = "rooms") |>
+  complete(days = 0:5, fill = list(rooms = 0)) |>
+  filter(days <= 5) |>
+  mutate(
+    lambda = 365 * (1 - pbinom(2, size = 88, prob = 1 / 365)),
+    `1. Coarse Binomial (n = 2, p = 0.346)` = dbinom(days, size = 2, prob = lambda / 2),
+    `2. Rare Binomial (n = 500, p = 0.00138)` = dbinom(days, size = 500, prob = lambda / 500),
+    `3. Triple-Birthday Days (k = 88)` = rooms / 10000,
+    pois_limit = dpois(days, lambda = lambda)
+  ) |>
+  pivot_longer(
+    c(
+      `1. Coarse Binomial (n = 2, p = 0.346)`,
+      `2. Rare Binomial (n = 500, p = 0.00138)`,
+      `3. Triple-Birthday Days (k = 88)`
+    ),
+    names_to = "regime",
+    values_to = "prob"
+  ) |>
+  ggplot(aes(x = factor(days), y = prob)) +
+  geom_col(aes(fill = "Model / Simulated PMF"), width = 0.65, alpha = 0.85) +
+  geom_line(aes(y = pois_limit, group = 1, color = "Poisson(0.692) Benchmark"), linewidth = 0.9) +
+  geom_point(aes(y = pois_limit, color = "Poisson(0.692) Benchmark"), size = 2.4) +
+  facet_wrap(~ regime) +
+  scale_y_continuous(labels = label_percent()) +
+  scale_fill_manual(name = NULL, values = c("Model / Simulated PMF" = "#2b6cb0")) +
+  scale_color_manual(name = NULL, values = c("Poisson(0.692) Benchmark" = "#c53030")) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Poisson Paradigm Convergence at Mean Rate 0.692",
+    subtitle = "Rare Binomial (50.0% at 0) and k = 88 triple-birthday days (49.6%) match Poisson(0.692), unlike coarse Binomial (42.8%)",
+    x = "Realized Count of Events (0 to 5)",
+    y = "Probability",
+    caption = "Source: Exact Binomial/Poisson PMFs and 10,000 simulated 88-person rooms (seed = 1)"
+  )
+```
+
+###
+
+At `k = 88` people, `365` weakly dependent day indicators each fire with rare probability `0.00190` (`lambda = 0.692`), putting `49.6%` of rooms at `0` triple-birthday days (`50.4%` with `1+`, matching `1 - exp(-0.692) = 50.0%`) and aligning every count `0` through `5` within `0.8` percentage points of $\text{Pois}(0.692)$.
+
+## Summary
+
+This tutorial covered Chapter 4: Expectation from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how linearity of expectation and indicator bridges solve dependent counting problems and Geometric, Negative Binomial, and coupon-collection waiting times, and how variance and the Poisson paradigm govern Binomial spread and rare-event approximations.
+
+For rigorous error bounds on Poisson approximations across dependent indicator sums—including birthday coincidences and pattern counts—read Richard Arratia, Larry Goldstein, and Louis Gordon's landmark 1989 paper [*Two Moments Suffice for Poisson Approximations: The Chen-Stein Method*](https://doi.org/10.1214/aop/1176991491) in *The Annals of Probability*, alongside R's [**stats** Negative Binomial](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/NegBinomial.html) and [Poisson](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Poisson.html) reference pages.
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/expectation/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a `20,000`-trial `12`-coupon waiting-time distribution (`37.2` expected draws vs `35.0` median) with a three-panel Poisson-paradigm comparison at `k = 88` (`lambda = 0.692`).
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/expectation/`.
+
+###
+
+Chapter 5 ("Continuous Random Variables") extends probability density, cumulative distribution functions, expectation, LOTUS, and variance from discrete sums to continuous integrals across Uniform, Normal, and Exponential models.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "expectation")
+```

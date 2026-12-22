@@ -1,0 +1,1129 @@
+---
+title: "Inequalities and Limit Theorems"
+subtitle: "Jensen's inequality, Markov, Chebyshev, and Chernoff tail bounds, the Law of Large Numbers, Cauchy failure, and the Central Limit Theorem."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 10
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 10: Inequalities and Limit Theorems from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how convexity drives Jensen's inequality, how Markov, Chebyshev, and Chernoff bounds control rare tail probabilities, why the Law of Large Numbers fails for heavy-tailed Cauchy draws, and how the Central Limit Theorem shapes standardized sums and Monte Carlo accuracy.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `inequalities-limit-theorems`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Inequalities and Limit Theorems"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named inequalities-limit-theorems. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Inequalities and Limit Theorems\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Exact closed-form probabilities often grow unwieldy when dozens of random variables interact, so probability inequalities bound expectations and rare tail events using only convexity, means, variances, or moment generating functions.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Attaching **tidyverse** loads **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[purrr](https://purrr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for comparing analytical bounds with vectorized simulations, while **scales** formats log-probability axes and base R's **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** package supplies exact `pbinom()`, `pgamma()`, `rcauchy()`, and `pnorm()` calculations.
+
+## Jensen's inequality and Markov, Chebyshev, and Chernoff bounds
+
+When a function curves upward ($g''(x) > 0$), averaging its outputs yields more than evaluating the function at the average input: $E(g(X)) \ge g(E(X))$. Combined with the indicator bridge between probabilities and expectations, simple moment assumptions produce progressively sharper upper bounds on tail probabilities $P(S_n \ge a)$.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that defines a positive discrete random variable taking equally likely values `x <- c(1, 2, 4, 8, 10)` (mean `5`) and builds a three-row tibble across `func` values `"x^2"`, `"1 / x"`, and `"-log(x)"` comparing `e_g_x` ($E(g(X))$) against `g_e_x` ($g(E(X))$) and `jensen_gap` (`e_g_x - g_e_x`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that defines a positive discrete random variable taking equally likely values x <- c(1, 2, 4, 8, 10) (mean 5) and builds a three-row tibble across func values \"x^2\", \"1 / x\", and \"-log(x)\" comparing e_g_x (E(g(X))) against g_e_x (g(E(X))) and jensen_gap (e_g_x - g_e_x). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-1-answer
+#| echo: true
+x <- c(1, 2, 4, 8, 10)
+
+tibble(
+  func = c("x^2", "1 / x", "-log(x)"),
+  e_g_x = c(mean(x^2), mean(1 / x), mean(-log(x))),
+  g_e_x = c(mean(x)^2, 1 / mean(x), -log(mean(x))),
+  jensen_gap = e_g_x - g_e_x
+)
+```
+
+###
+
+All three functions have positive second derivatives on $(0, \infty)$, so `jensen_gap` is strictly positive every time (`12.0` for $x^2$, `0.195` for $1/x$, and `0.317` for $-\log(x)$). For $g(x) = x^2$, the Jensen gap $E(X^2) - (E(X))^2 = 37 - 25 = 12$ is the exact population variance $\text{Var}(X)$, proving immediately that variance can never be negative.
+
+### Exercise 2
+
+Reversing convexity flips Jensen's inequality for strictly concave functions such as $g(v) = \sqrt{v}$ ($g''(v) < 0$), which explains why the sample standard deviation $S = \sqrt{S^2}$ slightly underestimates $\sigma$ even when $S^2$ is unbiased for $\sigma^2$. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` standard normal samples ($\sigma = 1$) at each sample size `n` in `2, 3, 5, 10, 30` and reports `mean_s2`, `mean_s`, and `pct_bias_s` (`(mean_s - 1) * 100`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-2
+#| echo: false
+learnr2::question(
+  "Reversing convexity flips Jensen's inequality for strictly concave functions such as g(v) = sqrt(v), which explains why the sample standard deviation S = sqrt(S^2) slightly underestimates sigma even when S^2 is unbiased for sigma^2. Replace the code in that chunk so that with random seed 1, it simulates 20,000 standard normal samples (sigma = 1) at each sample size n in 2, 3, 5, 10, 30 and reports mean_s2, mean_s, and pct_bias_s ((mean_s - 1) * 100). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-2-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(2, 3, 5, 10, 30)) |>
+  mutate(
+    sims = map(n, ~ matrix(rnorm(20000 * .x), nrow = 20000)),
+    mean_s2 = map_dbl(sims, ~ mean(rowSums((.x - rowMeans(.x))^2) / (ncol(.x) - 1))),
+    mean_s = map_dbl(sims, ~ mean(sqrt(rowSums((.x - rowMeans(.x))^2) / (ncol(.x) - 1)))),
+    pct_bias_s = (mean_s - 1) * 100
+  ) |>
+  select(-sims)
+```
+
+###
+
+Across every sample size, `mean_s2` hovers right around `1.00`, yet concavity of the square root forces $E(\sqrt{S^2}) < \sqrt{E(S^2)} = 1$. At `n = 2`, `mean_s` averages `0.803` (`-19.7%` below `1`, matching the exact normal bias $\sqrt{2/\pi} - 1 = -20.2\%$), before tightening to `-2.87%` at `n = 10` and `-0.853%` by `n = 30` as $\text{Var}(S^2)$ shrinks.
+
+### Exercise 3
+
+Test the Cauchy-Schwarz inequality $|E(XY)| \le \sqrt{E(X^2) E(Y^2)}$ and see when it holds with equality. Replace the code in that chunk so that with random seed `1`, it draws `20,000` values `x <- rexp(20000, rate = 1)` and compares `abs_e_xy`, `cs_bound`, and `ratio` (`abs_e_xy / cs_bound`) across four choices of $Y$: `"Proportional (3X)"`, `"Shifted (X + 2)"`, `"Quadratic (X^2)"`, and `"Independent Expo(1)"` (drawn via `rexp(20000, rate = 1)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-3
+#| echo: false
+learnr2::question(
+  "Test the Cauchy-Schwarz inequality |E(XY)| <= sqrt(E(X^2) E(Y^2)) and see when it holds with equality. Replace the code in that chunk so that with random seed 1, it draws 20,000 values x <- rexp(20000, rate = 1) and compares abs_e_xy, cs_bound, and ratio (abs_e_xy / cs_bound) across four choices of Y: \"Proportional (3X)\", \"Shifted (X + 2)\", \"Quadratic (X^2)\", and \"Independent Expo(1)\" (drawn via rexp(20000, rate = 1)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-3-answer
+#| echo: true
+set.seed(1)
+x <- rexp(20000, rate = 1)
+
+tibble(
+  pair = c("Proportional (3X)", "Shifted (X + 2)", "Quadratic (X^2)", "Independent Expo(1)"),
+  y = list(3 * x, x + 2, x^2, rexp(20000, rate = 1))
+) |>
+  mutate(
+    abs_e_xy = map_dbl(y, ~ abs(mean(x * .x))),
+    cs_bound = map_dbl(y, ~ sqrt(mean(x^2) * mean(.x^2))),
+    ratio = abs_e_xy / cs_bound
+  ) |>
+  select(-y)
+```
+
+###
+
+Only `"Proportional (3X)"` hits `ratio = 1.00` (`5.96` vs `5.96`) because Cauchy-Schwarz achieves equality on uncentered variables only when $Y = cX$ with probability `1`. Adding a nonzero intercept in `X + 2` drops `ratio` to `0.894`, whereas applying Cauchy-Schwarz to *centered* variables $X - \mu_X$ and $Y - \mu_Y$ proves $|\text{Corr}(X, Y)| \le 1$ with equality for any nonzero linear shift $a + bX$.
+
+### Exercise 4
+
+Turn to tail bounds starting with Markov's inequality, $P(X \ge a) \le E(X) / a$ for any nonnegative random variable $X \ge 0$ and threshold $a > 0$. Replace the code in that chunk with a tibble over `a` in `2, 3, 5, 10` comparing `markov_bound` (`1 / a`) against exact right-tail probabilities for three nonnegative distributions that all share mean $E(X) = 1$: `expo_tail` ($\text{Expo}(1)$), `unif_tail` ($\text{Unif}(0, 2)$), and `two_point_tail` for the adversarial variable putting mass $1/a$ at $a$ and $1 - 1/a$ at `0`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-4
+#| echo: false
+learnr2::question(
+  "Turn to tail bounds starting with Markov's inequality, P(X >= a) <= E(X) / a for any nonnegative random variable X >= 0 and threshold a > 0. Replace the code in that chunk with a tibble over a in 2, 3, 5, 10 comparing markov_bound (1 / a) against exact right-tail probabilities for three nonnegative distributions that all share mean E(X) = 1: expo_tail (Expo(1)), unif_tail (Unif(0, 2)), and two_point_tail for the adversarial variable putting mass 1/a at a and 1 - 1/a at 0. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-4-answer
+#| echo: true
+tibble(a = c(2, 3, 5, 10)) |>
+  mutate(
+    markov_bound = 1 / a,
+    expo_tail = pexp(a, rate = 1, lower.tail = FALSE),
+    unif_tail = punif(a, min = 0, max = 2, lower.tail = FALSE),
+    two_point_tail = 1 / a
+  )
+```
+
+###
+
+At `a = 10`, Markov's bound `0.100` exceeds the true `Expo(1)` tail `0.0000454` by more than `2,200`-fold and misses the hard cutoff `unif_tail = 0` above `2`. Even so, `two_point_tail` matches `1 / a` exactly at every threshold (`0.500`, `0.333`, `0.200`, `0.100`), proving no bound based solely on $X \ge 0$ and $E(X) = 1$ can ever beat $1/a$.
+
+### Exercise 5
+
+Applying Markov's inequality to $(X - \mu)^2 \ge k^2 \sigma^2$ yields Chebyshev's inequality, $P(|X - \mu| \ge k\sigma) \le 1 / k^2$. Replace the code in that chunk with a tibble for `k` in `1.5, 2, 3, 4` standard deviations comparing `chebyshev_bound` (`1 / k^2`) against exact two-sided tails $P(|X - \mu| \ge k\sigma)$ for `normal_tail` ($\mathcal{N}(0, 1)$), `uniform_tail` ($\text{Unif}(-\sqrt{3}, \sqrt{3})$, mean `0` and SD `1`), and `three_point_tail` (placing mass $1/(2k^2)$ at $+k$, $1/(2k^2)$ at $-k$, and $1 - 1/k^2$ at `0`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-5
+#| echo: false
+learnr2::question(
+  "Applying Markov's inequality to (X - mu)^2 >= k^2 sigma^2 yields Chebyshev's inequality, P(|X - mu| >= k * sigma) <= 1 / k^2. Replace the code in that chunk with a tibble for k in 1.5, 2, 3, 4 standard deviations comparing chebyshev_bound (1 / k^2) against exact two-sided tails for normal_tail (N(0, 1)), uniform_tail (Unif(-sqrt(3), sqrt(3)), mean 0 and SD 1), and three_point_tail (placing mass 1/(2k^2) at +k, 1/(2k^2) at -k, and 1 - 1/k^2 at 0). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-5-answer
+#| echo: true
+tibble(k = c(1.5, 2, 3, 4)) |>
+  mutate(
+    chebyshev_bound = 1 / k^2,
+    normal_tail = 2 * pnorm(-k),
+    uniform_tail = 2 * punif(-k, min = -sqrt(3), max = sqrt(3)),
+    three_point_tail = 1 / k^2
+  )
+```
+
+###
+
+Chebyshev guarantees that at most `0.250` of *any* finite-variance distribution lies `2` SDs from its mean and at most `0.111` lies `3` SDs out, compared with `0.0455` and `0.00270` for a normal bell curve and `0` for a uniform distribution capped at $\sqrt{3} \approx 1.73$. Because the symmetric three-point distribution has variance $2 k^2 / (2k^2) = 1$ and tail mass `1 / k^2`, Chebyshev is unimprovable without higher-moment assumptions.
+
+### Exercise 6
+
+Use Chebyshev's bound on a sample proportion $\hat{p}_n = S_n / n$ from fair coin flips ($S_n \sim \text{Bin}(n, 0.5)$, $\text{Var}(\hat{p}_n) = 0.25 / n$) to see how polling error concentrates within $\varepsilon = 0.05$ of `0.50`. Replace the code in that chunk with a tibble across `n` in `40, 100, 400, 1000` comparing `chebyshev_bound` (`pmin(0.25 / (n * 0.05^2), 1)`) against the exact two-sided Binomial tail `exact_prob` ($P(|\hat{p}_n - 0.5| \ge 0.05)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-6
+#| echo: false
+learnr2::question(
+  "Use Chebyshev's bound on a sample proportion p_hat = S_n / n from fair coin flips (S_n ~ Bin(n, 0.5), Var(p_hat) = 0.25 / n) to see how polling error concentrates within 0.05 of 0.50. Replace the code in that chunk with a tibble across n in 40, 100, 400, 1000 comparing chebyshev_bound (pmin(0.25 / (n * 0.05^2), 1)) against the exact two-sided Binomial tail exact_prob (P(|p_hat - 0.5| >= 0.05)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-6-answer
+#| echo: true
+tibble(n = c(40, 100, 400, 1000)) |>
+  mutate(
+    chebyshev_bound = pmin(0.25 / (n * 0.05^2), 1),
+    exact_prob = 2 * pbinom(round(0.45 * n), size = n, prob = 0.5)
+  )
+```
+
+###
+
+Because $\frac{0.25}{0.0025 n} = \frac{100}{n} \to 0$ as $n \to \infty$, Chebyshev alone suffices to prove the Weak Law of Large Numbers (`1.00` at `n = 100`, `0.250` at `n = 400`, `0.100` at `n = 1000`). Yet the exact Binomial tail drops nearly `60` times lower by `n = 1000` (`0.00173` vs `0.100`), motivating exponential tilting via Chernoff's bound.
+
+### Exercise 7
+
+Chernoff's bound applies Markov's inequality to the exponentially tilted variable $e^{t S_n}$ for any $t > 0$, giving $P(S_n \ge a) \le e^{-at} M_{S_n}(t)$, and then chooses $t > 0$ to minimize the bound. Replace the code in that chunk to inspect $P(S_{100} \ge 65)$ for $S_{100} \sim \text{Bin}(100, 0.5)$ ($M_{S_{100}}(t) = (0.5 + 0.5 e^t)^{100}$) across candidate tilts `t` in `0.1, 0.3, 0.5, log(0.65 / 0.35), 0.8, 1.0`, showing `chernoff_t`, `exact_tail`, and `ratio_to_exact` (`chernoff_t / exact_tail`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-7
+#| echo: false
+learnr2::question(
+  "Chernoff's bound applies Markov's inequality to e^(t * S_n) for any t > 0, giving P(S_n >= a) <= e^(-a * t) * M(t), and then chooses t > 0 to minimize the bound. Replace the code in that chunk to inspect P(S_100 >= 65) for S_100 ~ Bin(100, 0.5) across candidate tilts t in 0.1, 0.3, 0.5, log(0.65 / 0.35), 0.8, 1.0, showing chernoff_t, exact_tail, and ratio_to_exact (chernoff_t / exact_tail). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-7-answer
+#| echo: true
+tibble(t = c(0.1, 0.3, 0.5, log(0.65 / 0.35), 0.8, 1.0)) |>
+  mutate(
+    chernoff_t = exp(-65 * t) * (0.5 + 0.5 * exp(t))^100,
+    exact_tail = pbinom(64, size = 100, prob = 0.5, lower.tail = FALSE),
+    ratio_to_exact = chernoff_t / exact_tail
+  )
+```
+
+###
+
+Every row is a valid upper bound on `exact_tail = 0.00176`, but small tilts (`0.253` at `t = 0.1`) under-penalize the threshold while huge tilts (`0.0504` at `t = 1.0`) blow up the MGF. Setting the derivative of $-65 t + 100 \log(0.5 + 0.5 e^t)$ to zero picks the saddlepoint tilt $t^* = \log(0.65 / 0.35) = 0.619$, pushing `chernoff_t` down to `0.0104` (`5.89` times exact).
+
+### Exercise 8
+
+Compare Markov, Chebyshev, and optimized Chernoff bounds head-to-head against exact Binomial upper tails $P(S_{100} \ge a)$ for $S_{100} \sim \text{Bin}(100, 0.25)$ ($\mu = 25$, $\sigma^2 = 18.75$). For $\hat{p} = a / 100 > 0.25$, minimizing $e^{-at}(0.75 + 0.25 e^t)^{100}$ yields $e^{-100[\hat{p}\log(\hat{p}/0.25) + (1-\hat{p})\log((1-\hat{p})/0.75)]}$. Replace the code in that chunk with a tibble over `a` in `30, 35, 40, 50, 60` showing `markov` (`25 / a`), `chebyshev` (`pmin(18.75 / (a - 25)^2, 1)`), `chernoff`, and `exact_tail`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-8
+#| echo: false
+learnr2::question(
+  "Compare Markov, Chebyshev, and optimized Chernoff bounds head-to-head against exact Binomial upper tails P(S_100 >= a) for S_100 ~ Bin(100, 0.25) (mu = 25, sigma^2 = 18.75). Replace the code in that chunk with a tibble over a in 30, 35, 40, 50, 60 showing markov (25 / a), chebyshev (pmin(18.75 / (a - 25)^2, 1)), chernoff, and exact_tail. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-8-answer
+#| echo: true
+tibble(a = c(30, 35, 40, 50, 60)) |>
+  mutate(
+    p_hat = a / 100,
+    markov = 25 / a,
+    chebyshev = pmin(18.75 / (a - 25)^2, 1),
+    chernoff = exp(-100 * (p_hat * log(p_hat / 0.25) + (1 - p_hat) * log((1 - p_hat) / 0.75))),
+    exact_tail = pbinom(a - 1, size = 100, prob = 0.25, lower.tail = FALSE)
+  ) |>
+  select(-p_hat)
+```
+
+###
+
+Because Markov uses only the first moment and Chebyshev uses only the second moment, they stall at `0.500` and `0.0300` when `a = 50` (twice the mean), whereas Chernoff harnesses *all* moments via the MGF to reach `5.66e-7` alongside `exact_tail = 6.64e-8`. By `a = 60`, Chebyshev still reports `0.0153` while Chernoff (`1.28e-12`) tracks the ten-trillionth scale of the true tail (`1.33e-13`).
+
+### Exercise 9
+
+Test the same three bounds on a continuous sum of `20` i.i.d. $\text{Expo}(1)$ lifetimes, $S_{20} \sim \text{Gamma}(20, 1)$ ($\mu = 20$, $\sigma^2 = 20$, MGF $(1 - t)^{-20}$ for $t < 1$). Minimizing $e^{-at}(1 - t)^{-20}$ over $0 < t < 1$ gives $t^* = 1 - 20/a$ and Chernoff bound $(a / 20)^{20} e^{-(a - 20)}$. Replace the code in that chunk with a tibble over `a` in `25, 30, 40, 50, 60` showing `markov`, `chebyshev` (`pmin(20 / (a - 20)^2, 1)`), `chernoff`, and `exact_tail` (`pgamma(a, shape = 20, rate = 1, lower.tail = FALSE)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-9
+#| echo: false
+learnr2::question(
+  "Test the same three bounds on a continuous sum of 20 i.i.d. Expo(1) lifetimes, S_20 ~ Gamma(20, 1) (mu = 20, sigma^2 = 20, optimal Chernoff bound (a / 20)^20 * exp(-(a - 20))). Replace the code in that chunk with a tibble over a in 25, 30, 40, 50, 60 showing markov, chebyshev (pmin(20 / (a - 20)^2, 1)), chernoff, and exact_tail (pgamma(a, shape = 20, rate = 1, lower.tail = FALSE)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-9-answer
+#| echo: true
+tibble(a = c(25, 30, 40, 50, 60)) |>
+  mutate(
+    markov = 20 / a,
+    chebyshev = pmin(20 / (a - 20)^2, 1),
+    chernoff = (a / 20)^20 * exp(-(a - 20)),
+    exact_tail = pgamma(a, shape = 20, rate = 1, lower.tail = FALSE)
+  )
+```
+
+###
+
+Because $(1 - t)^{-20}$ diverges as $t \uparrow 1$, Gamma right tails decay sub-exponentially ($e^{-ca}$) rather than sub-Gaussianly ($e^{-ca^2}$), keeping $t^* = 1 - 20/a$ strictly below `1`. Even so, at `a = 50` Chernoff (`8.51e-6`) beats Chebyshev (`0.0222`) by more than `2,600`-fold on its way toward `exact_tail = 4.79e-7`.
+
+### Exercise 10
+
+See why computer scientists and statisticians rely on Chernoff bounds as sample size $n$ grows by tracking a fixed relative deviation $S_n \ge 1.5 \mu$ ($a = 0.30 n$) for $S_n \sim \text{Bin}(n, 0.20)$. Replace the code in that chunk with a tibble across `n` in `20, 50, 100, 200, 400` showing `a`, `markov`, `chebyshev`, `chernoff`, and `exact_tail`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-10
+#| echo: false
+learnr2::question(
+  "See why computer scientists and statisticians rely on Chernoff bounds as sample size n grows by tracking a fixed relative deviation S_n >= 1.5 * mu (a = 0.30 * n) for S_n ~ Bin(n, 0.20). Replace the code in that chunk with a tibble across n in 20, 50, 100, 200, 400 showing a, markov, chebyshev, chernoff, and exact_tail. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-10-answer
+#| echo: true
+tibble(n = c(20, 50, 100, 200, 400)) |>
+  mutate(
+    a = 0.30 * n,
+    markov = (0.20 * n) / a,
+    chebyshev = pmin((0.16 * n) / (a - 0.20 * n)^2, 1),
+    chernoff = exp(-n * (0.30 * log(0.30 / 0.20) + 0.70 * log(0.70 / 0.80))),
+    exact_tail = pbinom(a - 1, size = n, prob = 0.20, lower.tail = FALSE)
+  )
+```
+
+###
+
+For a fixed `50%` upward deviation from the mean, `markov` stays frozen at `0.667` for every $n$ and `chebyshev` creeps down linearly as $16/n$ (`0.800` at `n = 20` to `0.0400` at `n = 400`). Because independent MGFs multiply ($M_{S_n}(t) = [M_X(t)]^n$), `chernoff` decays exponentially in $n$, plunging from `0.569` at `n = 20` to `0.0000128` at `n = 400` right behind `exact_tail = 0.00000129`.
+
+### Exercise 11
+
+Make a rough comparison plot of the three upper bounds against the exact Binomial tail before polishing it. Replace the code in that chunk to evaluate `Markov`, `Chebyshev`, `Chernoff`, and `Exact Tail` across integer thresholds `a` from `26` to `60` for $S_{100} \sim \text{Bin}(100, 0.25)$ (clamping `Markov` and `Chebyshev` at `1`) and plot `Probability` against `a` on a `scale_y_log10()` vertical axis. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-11
+#| echo: false
+learnr2::question(
+  "Make a rough comparison plot of the three upper bounds against the exact Binomial tail before polishing it. Replace the code in that chunk to evaluate Markov, Chebyshev, Chernoff, and Exact Tail across integer thresholds a from 26 to 60 for S_100 ~ Bin(100, 0.25) (clamping Markov and Chebyshev at 1) and plot Probability against a on a scale_y_log10() vertical axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-11-answer
+#| echo: true
+#| fig-alt: "Log-scale line chart of upper-tail probability against threshold a from 26 to 60 for Bin(100, 0.25) comparing Markov, Chebyshev, Chernoff, and Exact Tail curves. Markov stays nearly flat near the top between 0.96 and 0.42 and Chebyshev flattens near 0.015, whereas Chernoff curves steeply downward in lockstep just above Exact Tail to reach below 1e-12 by a = 60."
+tibble(a = 26:60) |>
+  mutate(
+    p_hat = a / 100,
+    Markov = pmin(25 / a, 1),
+    Chebyshev = pmin(18.75 / (a - 25)^2, 1),
+    Chernoff = exp(-100 * (p_hat * log(p_hat / 0.25) + (1 - p_hat) * log((1 - p_hat) / 0.75))),
+    `Exact Tail` = pbinom(a - 1, size = 100, prob = 0.25, lower.tail = FALSE)
+  ) |>
+  select(-p_hat) |>
+  pivot_longer(-a, names_to = "Method", values_to = "Probability") |>
+  ggplot(aes(x = a, y = Probability, color = Method)) +
+  geom_line() +
+  scale_y_log10()
+```
+
+###
+
+On a $\log_{10}$ probability axis, algebraic decay (`1 / a` and `1 / (a - 25)^2`) bends into nearly flat plateaus near the top of the chart, while `Chernoff` curves downward at the exact concave parabolic rate of `Exact Tail` across `13` orders of magnitude.
+
+### Exercise 12
+
+Polish that log-scale tail comparison into a finished graphic. Order the four curves in the legend from loosest to exact (`"Markov Bound"`, `"Chebyshev Bound"`, `"Chernoff Bound"`, `"Exact Binomial Tail"`), distinguish line types alongside colors, format the $\log_{10}$ y-axis with `label_log()`, apply `theme_minimal()`, and add a clear title, a subtitle citing concrete values at `a = 50`, readable axis labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-12
+#| echo: false
+learnr2::question(
+  "Polish that log-scale tail comparison into a finished graphic. Order the four curves in the legend from loosest to exact (\"Markov Bound\", \"Chebyshev Bound\", \"Chernoff Bound\", \"Exact Binomial Tail\"), distinguish line types alongside colors, format the log10 y-axis with label_log(), apply theme_minimal(), and add a clear title, a subtitle citing concrete values at a = 50, readable axis labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-12-answer
+#| echo: true
+#| fig-alt: "Log10-scale line chart of upper-tail probability P(S >= a) across thresholds a from 26 to 60 for Bin(100, 0.25), ordering Markov Bound, Chebyshev Bound, Chernoff Bound, and Exact Binomial Tail by tightness. At a = 50, Markov sits at 0.50 and Chebyshev stalls at 0.030, while Chernoff drops to 5.7e-7 parallel to the Exact Binomial Tail at 6.6e-8 and continues past 1e-12 at a = 60."
+tibble(a = 26:60) |>
+  mutate(
+    p_hat = a / 100,
+    `Markov Bound` = pmin(25 / a, 1),
+    `Chebyshev Bound` = pmin(18.75 / (a - 25)^2, 1),
+    `Chernoff Bound` = exp(-100 * (p_hat * log(p_hat / 0.25) + (1 - p_hat) * log((1 - p_hat) / 0.75))),
+    `Exact Binomial Tail` = pbinom(a - 1, size = 100, prob = 0.25, lower.tail = FALSE)
+  ) |>
+  select(-p_hat) |>
+  pivot_longer(-a, names_to = "Curve", values_to = "Probability") |>
+  mutate(
+    Curve = factor(
+      Curve,
+      levels = c("Markov Bound", "Chebyshev Bound", "Chernoff Bound", "Exact Binomial Tail")
+    )
+  ) |>
+  ggplot(aes(x = a, y = Probability, color = Curve, linetype = Curve)) +
+  geom_line(linewidth = 1) +
+  scale_y_log10(labels = label_log()) +
+  scale_linetype_manual(values = c("dashed", "dotdash", "solid", "solid")) +
+  theme_minimal() +
+  labs(
+    title = "Upper-Tail Bounds vs Exact Tail Probability for Bin(100, 0.25)",
+    subtitle = "At a = 50 (twice the mean), Chernoff hits 5.7e-7 near exact 6.6e-8 while Chebyshev stalls at 0.030",
+    x = "Threshold Value (a)",
+    y = "Upper-Tail Probability P(S >= a, log10 scale)",
+    color = "Method",
+    linetype = "Method",
+    caption = "Source: Exact Binomial(100, 0.25) tail and analytical Markov, Chebyshev, and Chernoff bounds"
+  )
+```
+
+###
+
+Trading a single expectation (Markov) for a variance (Chebyshev) and then an entire MGF (Chernoff) captures the transition from worst-case heavy-tailed uncertainty to sub-Gaussian exponential concentration.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare convexity gaps and tail probability bounds
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: jensens-inequality-and-markov-chebyshev-and-chernoff-bounds-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare convexity gaps and tail probability bounds In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c41e9a2 (HEAD -> main, origin/main) Compare convexity gaps and tail probability bounds
+5d08b14 Initial commit
+```
+
+###
+
+Chebyshev's $1/n$ variance shrinkage already hinted that sample averages converge to $\mu$ when moments exist—the next section tests that convergence directly, watches it break down for heavy-tailed Cauchy variables, and tracks the Central Limit Theorem in action.
+
+## Law of Large Numbers, Cauchy breakdown, and the Central Limit Theorem
+
+The Strong Law of Large Numbers guarantees that the running average $\bar{X}_n = \frac{1}{n}\sum_{i=1}^n X_i$ of i.i.d. draws with finite mean $\mu$ converges to $\mu$ with probability `1`, whereas the Central Limit Theorem reveals that magnified fluctuations $\sqrt{n}(\bar{X}_n - \mu)/\sigma$ converge in distribution to $\mathcal{N}(0, 1)$ whenever $\sigma^2 < \infty$. Both theorems fail dramatically when tails are so heavy that no mean exists.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` so that with random seed `1`, it draws `20,000` values from $\text{Expo}(1)$ (true mean `1`) followed by `20,000` values from $\text{Cauchy}(0, 1)$ (undefined mean), computes running sample averages `expo_running` and `cauchy_running` across `step = 1:20000`, and prints checkpoints at `step` in `10, 100, 500, 2000, 5000, 10000, 20000`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd so that with random seed 1, it draws 20,000 values from Expo(1) (true mean 1) followed by 20,000 values from Cauchy(0, 1) (undefined mean), computes running sample averages expo_running and cauchy_running across step = 1:20000, and prints checkpoints at step in 10, 100, 500, 2000, 5000, 10000, 20000. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-1-answer
+#| echo: true
+set.seed(1)
+tibble(
+  step = 1:20000,
+  expo_running = cumsum(rexp(20000, rate = 1)) / step,
+  cauchy_running = cumsum(rcauchy(20000)) / step
+) |>
+  filter(step %in% c(10, 100, 500, 2000, 5000, 10000, 20000))
+```
+
+###
+
+By `step = 10,000` and `20,000`, `expo_running` locks onto `0.998` and `0.997`, whereas `cauchy_running` wanders from `-0.779` at `500` out to `-3.85` at `10,000` and `-2.09` at `20,000`. Because the Cauchy density $\frac{1}{\pi(1 + x^2)}$ decays only as $1/x^2$, the maximum of $n$ draws has scale $O(n)$, allowing a single fresh outlier to jolt $\bar{X}_n$ by $O(1)$ no matter how large $n$ grows.
+
+### Exercise 2
+
+Verify across `10,000` replicated samples why averaging `n` i.i.d. $\text{Cauchy}(0, 1)$ draws produces zero variance reduction. Replace the code in that chunk so that with random seed `1`, it simulates `10,000` sample means at each sample size `n` in `1, 5, 25, 100` for both $\text{Expo}(1)$ and $\text{Cauchy}(0, 1)$ and summarizes `expo_iqr`, `cauchy_iqr`, and `cauchy_outside_1` (`mean(abs(.x) > 1)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-2
+#| echo: false
+learnr2::question(
+  "Verify across 10,000 replicated samples why averaging n i.i.d. Cauchy(0, 1) draws produces zero variance reduction. Replace the code in that chunk so that with random seed 1, it simulates 10,000 sample means at each sample size n in 1, 5, 25, 100 for both Expo(1) and Cauchy(0, 1) and summarizes expo_iqr, cauchy_iqr, and cauchy_outside_1 (mean(abs(.x) > 1)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-2-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(1, 5, 25, 100)) |>
+  mutate(
+    expo_bars = map(n, ~ rowMeans(matrix(rexp(10000 * .x, rate = 1), nrow = 10000))),
+    cauchy_bars = map(n, ~ rowMeans(matrix(rcauchy(10000 * .x), nrow = 10000))),
+    expo_iqr = map_dbl(expo_bars, IQR),
+    cauchy_iqr = map_dbl(cauchy_bars, IQR),
+    cauchy_outside_1 = map_dbl(cauchy_bars, ~ mean(abs(.x) > 1))
+  ) |>
+  select(-expo_bars, -cauchy_bars)
+```
+
+###
+
+As `n` climbs from `1` to `100`, `expo_iqr` shrinks more than eightfold (`1.10` down to `0.133`), whereas `cauchy_iqr` stays pinned near `2.00` (`1.98`, `2.01`, `2.01`, `2.01`) and `cauchy_outside_1` stays at `0.500`. In fact, the average $\bar{X}_n$ of $n$ independent $\text{Cauchy}(0, 1)$ draws has the *exact* same $\text{Cauchy}(0, 1)$ distribution as a single observation $X_1$.
+
+### Exercise 3
+
+Even though $\text{Cauchy}(0, 1)$ has no mean, its symmetry center `0` is a well-defined *median* that the sample median estimates consistently. Replace the code in that chunk so that with random seed `1`, it simulates `4,000` $\text{Cauchy}(0, 1)$ samples at each odd size `n` in `5, 25, 101` and compares `mean_iqr` against `median_iqr` and `median_within_025` (the share of sample medians within `0.25` of `0`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-3
+#| echo: false
+learnr2::question(
+  "Even though Cauchy(0, 1) has no mean, its symmetry center 0 is a well-defined median that the sample median estimates consistently. Replace the code in that chunk so that with random seed 1, it simulates 4,000 Cauchy(0, 1) samples at each odd size n in 5, 25, 101 and compares mean_iqr against median_iqr and median_within_025 (the share of sample medians within 0.25 of 0). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-3-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(5, 25, 101)) |>
+  mutate(
+    draws = map(n, ~ matrix(rcauchy(4000 * .x), nrow = 4000)),
+    mean_iqr = map_dbl(draws, ~ IQR(rowMeans(.x))),
+    median_iqr = map_dbl(draws, ~ IQR(apply(.x, 1, median))),
+    median_within_025 = map_dbl(draws, ~ mean(abs(apply(.x, 1, median)) <= 0.25))
+  ) |>
+  select(-draws)
+```
+
+###
+
+While `mean_iqr` stays stuck near `2.0` (`2.07`, `2.08`, `1.87`), `median_iqr` halves each time `n` roughly quadruples (`0.910`, `0.420`, `0.210`) and `median_within_025` climbs from `0.291` to `0.889`. Because whether $X_i \le 0$ is a bounded $\text{Bern}(0.5)$ indicator with finite variance, the Law of Large Numbers governs quantiles even when raw moments diverge.
+
+### Exercise 4
+
+When finite moments *do* exist, the Law of Large Numbers and Central Limit Theorem power Monte Carlo integration: writing $\theta = \int_0^1 e^{-x^2} dx = E(e^{-U^2})$ for $U \sim \text{Unif}(0, 1)$ estimates an integral with no elementary antiderivative via $\hat{\theta}_n = \frac{1}{n}\sum_{i=1}^n e^{-U_i^2}$. Replace the code in that chunk so that with random seed `1`, it draws `u_all <- runif(25600)` and evaluates cumulative prefixes `n` in `100, 400, 1600, 6400, 25600`, reporting `mc_est`, `se_hat` (`sd / sqrt(n)`), `ci_low`, `ci_high` (`mc_est +/- 1.96 * se_hat`), and `abs_error` against $\sqrt{\pi}(\Phi(\sqrt{2}) - 0.5)$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-4
+#| echo: false
+learnr2::question(
+  "Use Monte Carlo integration to estimate the integral of exp(-x^2) on [0, 1] via U ~ Unif(0, 1). Replace the code in that chunk so that with random seed 1, it draws u_all <- runif(25600) and evaluates cumulative prefixes n in 100, 400, 1600, 6400, 25600, reporting mc_est, se_hat (sd / sqrt(n)), ci_low, ci_high (mc_est +/- 1.96 * se_hat), and abs_error against sqrt(pi) * (pnorm(sqrt(2)) - 0.5). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-4-answer
+#| echo: true
+set.seed(1)
+u_all <- runif(25600)
+exact_int <- sqrt(pi) * (pnorm(sqrt(2)) - 0.5)
+
+tibble(n = c(100, 400, 1600, 6400, 25600)) |>
+  mutate(
+    vals = map(n, ~ exp(-u_all[1:.x]^2)),
+    mc_est = map_dbl(vals, mean),
+    se_hat = map_dbl(vals, ~ sd(.x) / sqrt(length(.x))),
+    ci_low = mc_est - 1.96 * se_hat,
+    ci_high = mc_est + 1.96 * se_hat,
+    abs_error = abs(mc_est - exact_int)
+  ) |>
+  select(-vals)
+```
+
+###
+
+Quadrupling `n` at each row cuts `se_hat` cleanly in half (`0.0190`, `0.00988`, `0.00507`, `0.00254`, `0.00126`) because Monte Carlo standard error scales as $\sigma / \sqrt{n}$ regardless of integrand smoothness or dimension. By `n = 25,600`, `mc_est` (`0.747`) sits `0.000458` from the true value `0.7468` inside a tight `[0.745, 0.750]` interval.
+
+### Exercise 5
+
+Verify across `2,000` repeated Monte Carlo runs that `rmse` tracks the theoretical $1/\sqrt{n}$ standard error and that CLT `95%` intervals achieve nominal coverage. Replace the code in that chunk so that with random seed `1`, it runs `2,000` independent Monte Carlo estimates of $\int_0^1 e^{-x^2} dx$ at `n` in `50, 200, 800` and reports empirical `rmse`, exact `theo_se` ($\sqrt{\text{Var}(e^{-U^2}) / n}$), and `ci_coverage`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-5
+#| echo: false
+learnr2::question(
+  "Verify across 2,000 repeated Monte Carlo runs that rmse tracks the theoretical 1/sqrt(n) standard error and that CLT 95% intervals achieve nominal coverage. Replace the code in that chunk so that with random seed 1, it runs 2,000 independent Monte Carlo estimates of the integral of exp(-x^2) on [0, 1] at n in 50, 200, 800 and reports empirical rmse, exact theo_se, and ci_coverage. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-5-answer
+#| echo: true
+set.seed(1)
+exact_int <- sqrt(pi) * (pnorm(sqrt(2)) - 0.5)
+exact_var <- sqrt(pi / 2) * (pnorm(2) - 0.5) - exact_int^2
+
+tibble(n = c(50, 200, 800)) |>
+  mutate(
+    mats = map(n, ~ exp(-matrix(runif(2000 * .x), nrow = 2000)^2)),
+    ests = map(mats, rowMeans),
+    ses = map2(mats, ests, ~ sqrt(rowSums((.x - .y)^2) / (ncol(.x) - 1)) / sqrt(ncol(.x))),
+    rmse = map_dbl(ests, ~ sqrt(mean((.x - exact_int)^2))),
+    theo_se = sqrt(exact_var / n),
+    ci_coverage = map2_dbl(ests, ses, ~ mean(abs(.x - exact_int) <= 1.96 * .y))
+  ) |>
+  select(n, rmse, theo_se, ci_coverage)
+```
+
+###
+
+Empirical `rmse` (`0.0288`, `0.0142`, `0.00725`) matches `theo_se` (`0.0284`, `0.0142`, `0.00711`) to four decimal places, while `ci_coverage` lands right near `0.95` (`0.942`, `0.950`, `0.940`) even at `n = 50`. Gain one extra decimal digit of Monte Carlo precision (`10x` smaller error) and $1/\sqrt{n}$ scaling demands `100x` more draws.
+
+### Exercise 6
+
+Inspect the Central Limit Theorem directly on standardized sums $Z_n = \frac{S_n - n}{\sqrt{n}}$ of strongly right-skewed $\text{Expo}(1)$ variables ($\mu = 1$, $\sigma = 1$, skewness `2`), where $S_n \sim \text{Gamma}(n, 1)$ lets `pgamma()` evaluate exact tail probabilities without simulation noise. Replace the code in that chunk with a tibble across `n` in `1, 5, 15, 50` reporting exact `skewness` (`2 / sqrt(n)`), `prob_le_0` ($P(Z_n \le 0)$), `lower_tail` ($P(Z_n < -1.96)$), and `upper_tail` ($P(Z_n > 1.96)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-6
+#| echo: false
+learnr2::question(
+  "Inspect the Central Limit Theorem directly on standardized sums Z_n = (S_n - n) / sqrt(n) of right-skewed Expo(1) variables (S_n ~ Gamma(n, 1)). Replace the code in that chunk with a tibble across n in 1, 5, 15, 50 reporting exact skewness (2 / sqrt(n)), prob_le_0 (P(Z_n <= 0)), lower_tail (P(Z_n < -1.96)), and upper_tail (P(Z_n > 1.96)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-6-answer
+#| echo: true
+tibble(n = c(1, 5, 15, 50)) |>
+  mutate(
+    skewness = 2 / sqrt(n),
+    prob_le_0 = pgamma(n, shape = n, rate = 1),
+    lower_tail = pgamma(n - 1.96 * sqrt(n), shape = n, rate = 1),
+    upper_tail = pgamma(n + 1.96 * sqrt(n), shape = n, rate = 1, lower.tail = FALSE)
+  )
+```
+
+###
+
+At `n = 1`, $Z_1 = X_1 - 1 \ge -1$ cannot ever reach `-1.96` (`lower_tail = 0`) while `upper_tail` (`0.0518`) is more than double the normal `0.0250` benchmark and `63.2%` of mass sits below `0`. As `skewness` shrinks by $1/\sqrt{n}$ from `2.00` down to `0.283` at `n = 50`, `prob_le_0` approaches `0.500` (`0.519`) and the asymmetric tails balance toward `0.0250` (`0.0166` and `0.0322`).
+
+### Exercise 7
+
+Now test standardized sums $Z_n = \frac{S_n - n}{\sqrt{n}}$ of *discrete* $\text{Pois}(1)$ counts ($\mu = 1$, $\sigma = 1$, $S_n \sim \text{Pois}(n)$) across `n` in `1, 5, 15, 50`. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` sums per `n` via `rpois(20000, lambda = .x)` and reports `mean_z`, `sd_z`, lattice spacing `grid_step` (`1 / sqrt(n)`), `sim_le_0`, and `sim_tail_196` ($P(|Z_n| > 1.96)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-7
+#| echo: false
+learnr2::question(
+  "Now test standardized sums Z_n = (S_n - n) / sqrt(n) of discrete Pois(1) counts (S_n ~ Pois(n)) across n in 1, 5, 15, 50. Replace the code in that chunk so that with random seed 1, it simulates 20,000 sums per n via rpois(20000, lambda = .x) and reports mean_z, sd_z, lattice spacing grid_step (1 / sqrt(n)), sim_le_0, and sim_tail_196 (P(|Z_n| > 1.96)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-7-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(1, 5, 15, 50)) |>
+  mutate(
+    z_draws = map(n, ~ (rpois(20000, lambda = .x) - .x) / sqrt(.x)),
+    mean_z = map_dbl(z_draws, mean),
+    sd_z = map_dbl(z_draws, sd),
+    grid_step = 1 / sqrt(n),
+    sim_le_0 = map_dbl(z_draws, ~ mean(.x <= 0)),
+    sim_tail_196 = map_dbl(z_draws, ~ mean(abs(.x) > 1.96))
+  ) |>
+  select(-z_draws)
+```
+
+###
+
+Notice `mean_z` (`~0`) and `sd_z` (`~1.00`) already match $\mathcal{N}(0, 1)$ even at `n = 1`—standardization fixes center and spread algebraically, whereas the Central Limit Theorem reshapes the *distribution* as `grid_step` narrows from `1.00` to `0.141`. Accordingly, `sim_le_0` drops from `0.735` (`P(Pois(1) <= 1) = 2/e = 0.736`) toward `0.50` (`0.536` at `n = 50`) while `sim_tail_196` settles near `0.050` (`0.0536`).
+
+### Exercise 8
+
+Measure how fast the entire CDF $F_{Z_n}(z)$ converges uniformly to $\Phi(z)$ across `z_grid <- seq(-4, 4, by = 0.005)` for both continuous $\text{Expo}(1)$ sums and discrete $\text{Pois}(1)$ sums across `n` in `1, 5, 15, 50, 200`. Replace the code in that chunk to report `expo_max_err` ($\max_z |F_{Z_n}(z) - \Phi(z)|$), `pois_max_err`, and `sqrt_n_scaled_expo` (`expo_max_err * sqrt(n)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-8
+#| echo: false
+learnr2::question(
+  "Measure how fast the entire CDF F_Z_n(z) converges uniformly to Phi(z) across z_grid <- seq(-4, 4, by = 0.005) for both continuous Expo(1) sums and discrete Pois(1) sums across n in 1, 5, 15, 50, 200. Replace the code in that chunk to report expo_max_err, pois_max_err, and sqrt_n_scaled_expo (expo_max_err * sqrt(n)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-8-answer
+#| echo: true
+z_grid <- seq(-4, 4, by = 0.005)
+phi_grid <- pnorm(z_grid)
+
+tibble(n = c(1, 5, 15, 50, 200)) |>
+  mutate(
+    expo_max_err = map_dbl(n, ~ max(abs(pgamma(.x + z_grid * sqrt(.x), shape = .x, rate = 1) - phi_grid))),
+    pois_max_err = map_dbl(n, ~ max(abs(ppois(floor(.x + z_grid * sqrt(.x)), lambda = .x) - phi_grid))),
+    sqrt_n_scaled_expo = expo_max_err * sqrt(n)
+  )
+```
+
+###
+
+Multiplying `expo_max_err` by $\sqrt{n}$ locks onto a constant `0.133` from `n = 5` onward ($1 / (3\sqrt{2\pi}) \approx 0.1330$), illustrating the $O(1/\sqrt{n})$ Berry-Esseen rate of CLT convergence. Notice `pois_max_err` is roughly double `expo_max_err` at every `n` (`0.0375` vs `0.0188` at `n = 50`) because jump discontinuities of height $\approx \phi(0)/\sqrt{n}$ add a lattice discretization penalty that the continuity correction removes.
+
+### Exercise 9
+
+Test the `0.5` continuity correction on Binomial upper tails $P(S_n \ge k)$ for $S_n \sim \text{Bin}(n, 0.5)$ across `n` in `10, 20, 40, 100` at $k = \lceil 0.5 n + \sqrt{n} \rceil$ (roughly `2` SDs above the mean). Because integer $k$ occupies the unit bar $[k - 0.5, k + 0.5]$, integrating the normal curve from $k - 0.5$ instead of $k$ retains that boundary half-bar. Replace the code in that chunk to compare `exact_tail`, `uncorrected`, `corrected`, `err_uncorr`, and `err_corr`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-9
+#| echo: false
+learnr2::question(
+  "Test the 0.5 continuity correction on Binomial upper tails P(S_n >= k) for S_n ~ Bin(n, 0.5) across n in 10, 20, 40, 100 at k = ceiling(0.5 * n + sqrt(n)). Replace the code in that chunk to compare exact_tail, uncorrected, corrected, err_uncorr, and err_corr. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-9-answer
+#| echo: true
+tibble(n = c(10, 20, 40, 100)) |>
+  mutate(
+    k = ceiling(0.5 * n + sqrt(n)),
+    exact_tail = pbinom(k - 1, size = n, prob = 0.5, lower.tail = FALSE),
+    uncorrected = pnorm((k - 0.5 * n) / (0.5 * sqrt(n)), lower.tail = FALSE),
+    corrected = pnorm((k - 0.5 - 0.5 * n) / (0.5 * sqrt(n)), lower.tail = FALSE),
+    err_uncorr = abs(uncorrected - exact_tail),
+    err_corr = abs(corrected - exact_tail)
+  )
+```
+
+###
+
+Without continuity correction, starting the integral at `k` systematically underestimates every discrete upper tail (`0.0127` vs `0.0207` at `n = 20` and `0.0228` vs `0.0284` at `n = 100`). Shifting the cutoff to `k - 0.5` slashes `err_corr` nearly sixfold at `n = 20` (`0.00139` vs `0.00802`) and more than twentyfold at `n = 100` (`0.000273` vs `0.00569`).
+
+### Exercise 10
+
+Continuity correction is even more essential when approximating a *single* discrete point probability $P(S_{20} = k)$ for $S_{20} \sim \text{Bin}(20, 0.3)$ ($\mu = 6$, $\sigma^2 = 4.2$), since any continuous normal variable has $P(Y = k) = 0$. Replace the code in that chunk with a tibble for `k` in `3, 5, 6, 8, 10` comparing `exact_pmf` (`dbinom(k, 20, 0.3)`), `cc_approx` ($\Phi(\frac{k + 0.5 - 6}{\sqrt{4.2}}) - \Phi(\frac{k - 0.5 - 6}{\sqrt{4.2}})$), and `abs_error`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-10
+#| echo: false
+learnr2::question(
+  "Approximate individual point probabilities P(S_20 = k) for S_20 ~ Bin(20, 0.3) (mu = 6, sigma^2 = 4.2) using the [k - 0.5, k + 0.5] continuity-corrected normal interval. Replace the code in that chunk with a tibble for k in 3, 5, 6, 8, 10 comparing exact_pmf (dbinom(k, 20, 0.3)), cc_approx, and abs_error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-10-answer
+#| echo: true
+tibble(k = c(3, 5, 6, 8, 10)) |>
+  mutate(
+    exact_pmf = dbinom(k, size = 20, prob = 0.3),
+    cc_approx = pnorm((k + 0.5 - 6) / sqrt(4.2)) - pnorm((k - 0.5 - 6) / sqrt(4.2)),
+    abs_error = abs(cc_approx - exact_pmf)
+  )
+```
+
+###
+
+Even at a modest sample size `n = 20` with skewed `p = 0.3`, integrating the $\mathcal{N}(6, 4.2)$ bell curve across $[k - 0.5, k + 0.5]$ matches the modal probability at `k = 6` to within `0.00111` (`0.193` vs `0.192`) and stays within `0.00735` across all five outcomes.
+
+### Exercise 11
+
+Make a rough faceted density plot of Central Limit Theorem convergence before polishing the section's final figure. Replace the code in that chunk so that with random seed `1`, it simulates `15,000` standardized sums `z = (rgamma(n(), shape = n, rate = 1) - n) / sqrt(n)` of $\text{Expo}(1)$ draws at each `n` in `1, 5, 15, 50`, facets across `panel` (`"n = 1"`, `"n = 5"`, `"n = 15"`, `"n = 50"`), and overlays `geom_density()` with a dashed `dnorm()` reference curve on `coord_cartesian(xlim = c(-4, 4))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-11
+#| echo: false
+learnr2::question(
+  "Make a rough faceted density plot of Central Limit Theorem convergence before polishing the section's final figure. Replace the code in that chunk so that with random seed 1, it simulates 15,000 standardized sums z = (rgamma(n(), shape = n, rate = 1) - n) / sqrt(n) of Expo(1) draws at each n in 1, 5, 15, 50, facets across panel (\"n = 1\", \"n = 5\", \"n = 15\", \"n = 50\"), and overlays geom_density() with a dashed dnorm() reference curve on coord_cartesian(xlim = c(-4, 4)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-11-answer
+#| echo: true
+#| fig-alt: "Four-panel faceted density chart of 15,000 simulated standardized sums Z from Expo(1) across n = 1, 5, 15, and 50 on [-4, 4] overlaid with a dashed standard normal curve. At n = 1 the density spikes steeply near -1 with a long right tail, then shifts progressively toward symmetry through n = 5 and n = 15 until closely matching the dashed normal bell curve at n = 50."
+set.seed(1)
+expand_grid(n = c(1, 5, 15, 50), rep = 1:15000) |>
+  mutate(
+    z = (rgamma(n(), shape = n, rate = 1) - n) / sqrt(n),
+    panel = factor(paste0("n = ", n), levels = paste0("n = ", c(1, 5, 15, 50)))
+  ) |>
+  ggplot(aes(x = z)) +
+  geom_density(fill = "steelblue", alpha = 0.4) +
+  stat_function(fun = dnorm, color = "firebrick", linetype = "dashed") +
+  coord_cartesian(xlim = c(-4, 4)) +
+  facet_wrap(~ panel)
+```
+
+###
+
+The four panels show the Central Limit Theorem erasing strong initial skewness: the sharp left wall at `z = -1` for `n = 1` shifts outward to $-\sqrt{5} \approx -2.24$ at `n = 5` and $-\sqrt{50} \approx -7.07$ by `n = 50` while the mode slides right onto `0`.
+
+### Exercise 12
+
+Polish that four-panel CLT figure into a finished density chart. Keep random seed `1` with `15,000` simulated sums per panel on `coord_cartesian(xlim = c(-4, 4))`, add a clean top legend distinguishing `"Simulated Expo(1) Sum"` from `"Standard Normal N(0, 1)"`, drop the uninterpretable density y-axis (`y = NULL` with `axis.text.y` and `axis.ticks.y` blank), apply `theme_minimal()`, and add a clear title, a subtitle citing skewness dropping from `2.00` at `n = 1` to `0.28` at `n = 50`, a readable x-axis title, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-12
+#| echo: false
+learnr2::question(
+  "Polish that four-panel CLT figure into a finished density chart. Keep random seed 1 with 15,000 simulated sums per panel on coord_cartesian(xlim = c(-4, 4)), add a clean top legend distinguishing \"Simulated Expo(1) Sum\" from \"Standard Normal N(0, 1)\", drop the y-axis (y = NULL with axis.text.y and axis.ticks.y blank), apply theme_minimal(), and add a clear title, a subtitle citing skewness dropping from 2.00 at n = 1 to 0.28 at n = 50, a readable x-axis title, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: law-of-large-numbers-cauchy-breakdown-and-the-central-limit-theorem-12-answer
+#| echo: true
+#| fig-alt: "Four-panel density plot of 15,000 simulated standardized sums Z = (S_n - n) / sqrt(n) of Expo(1) draws in blue across n = 1, 5, 15, and 50 overlaid with a dashed red Standard Normal N(0, 1) bell curve on [-4, 4]. As sample size grows from n = 1 to n = 50, skewness drops from 2.00 to 0.28 and the blue empirical density shifts from a sharp left-bounded exponential shape into close alignment with the symmetric N(0, 1) curve."
+set.seed(1)
+expand_grid(n = c(1, 5, 15, 50), rep = 1:15000) |>
+  mutate(
+    z = (rgamma(n(), shape = n, rate = 1) - n) / sqrt(n),
+    panel = factor(paste0("n = ", n), levels = paste0("n = ", c(1, 5, 15, 50)))
+  ) |>
+  ggplot(aes(x = z)) +
+  geom_density(aes(fill = "Simulated Expo(1) Sum"), alpha = 0.45, color = "#2b6cb0", linewidth = 0.6) +
+  stat_function(fun = dnorm, aes(color = "Standard Normal N(0, 1)"), linewidth = 0.9, linetype = "dashed") +
+  coord_cartesian(xlim = c(-4, 4)) +
+  facet_wrap(~ panel, nrow = 2) +
+  scale_fill_manual(name = NULL, values = c("Simulated Expo(1) Sum" = "#63b3ed")) +
+  scale_color_manual(name = NULL, values = c("Standard Normal N(0, 1)" = "#c53030")) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    legend.position = "top"
+  ) +
+  labs(
+    title = "Standardized Sums of Skewed Expo(1) Draws Across Sample Sizes",
+    subtitle = "Right skewness falls from 2.00 at n = 1 to 0.28 at n = 50 as densities align with N(0, 1)",
+    x = "Standardized Sum Z = (S_n - n) / sqrt(n)",
+    y = NULL,
+    caption = "Source: 15,000 simulated Expo(1) sums per panel (seed = 1) vs N(0, 1) density"
+  )
+```
+
+###
+
+Even when individual inputs are bounded on one side and heavily skewed, summing independent finite-variance shocks averages out third-order asymmetry at rate $1/\sqrt{n}$ while preserving unit variance, leaving the universal Gaussian bell curve.
+
+## Summary
+
+This tutorial covered Chapter 10: Inequalities and Limit Theorems from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how convexity drives Jensen's inequality, how Markov, Chebyshev, and Chernoff bounds control rare tail probabilities, why the Law of Large Numbers fails for heavy-tailed Cauchy draws, and how the Central Limit Theorem shapes standardized sums and Monte Carlo accuracy.
+
+For classic concentration bounds extending Chernoff's MGF tilting to bounded independent summands without knowing exact distributions, read Wassily Hoeffding's landmark 1963 paper [*Probability Inequalities for Sums of Bounded Random Variables*](https://doi.org/10.1080/01621459.1963.10500830) in the *Journal of the American Statistical Association*, alongside the [**stats** Cauchy distribution documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Cauchy.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/inequalities-limit-theorems/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a $\log_{10}$-scale comparison of Markov, Chebyshev, and Chernoff tail bounds (`5.7e-7` vs `6.6e-8` exact at `a = 50`) with a four-panel Central Limit Theorem density progression from `n = 1` to `n = 50`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/inequalities-limit-theorems/`.
+
+###
+
+Chapter 11 ("Markov Chains") relaxes the independence assumption of these limit theorems, tracking sequences of random variables where tomorrow's distribution depends on today's state and converges to a stationary equilibrium.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "inequalities-limit-theorems")
+```

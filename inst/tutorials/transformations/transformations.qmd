@@ -1,0 +1,1253 @@
+---
+title: "Transformations"
+subtitle: "Change of variables, Jacobians, Box-Muller Normal generation, convolutions, Beta-Gamma bank-post-office independence, and order statistics."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 8
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 8: Transformations from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how one-dimensional and multivariable Jacobian stretching factors transform probability densities, how Box-Muller polar coordinates and convolution integrals build Normal and Gamma distributions, and how the Beta-Gamma bank-post-office algebra connects waiting times to Uniform order statistics.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `transformations`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Transformations"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named transformations. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Transformations\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+For a discrete random variable, finding the distribution of $Y = g(X)$ only requires summing probability masses $P(X = x)$ over outcomes where $g(x) = y$. For a continuous random variable, naive plug-in $f_X(g^{-1}(y))$ fails because smooth transformations stretch and compress intervals while conserving probability area.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Attaching **tidyverse** loads **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[purrr](https://purrr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for simulating transformed draws and comparing them against analytical densities in base R's **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** package, while **scales** formats probabilities and axes cleanly.
+
+## Change of variables, Jacobians, and convolutions
+
+When $Y = g(X)$ is strictly monotonic and differentiable, conserving small-interval probability $f_Y(y)\,dy = f_X(x)\,dx$ produces the one-dimensional change-of-variables rule $f_Y(y) = f_X(g^{-1}(y)) \cdot \left|\frac{dx}{dy}\right|$. Generalizing that local stretching factor to multivariable Jacobian determinants unlocks the Box-Muller Normal generator and convolution formulas for sums of independent random variables.
+
+### Exercise 1
+
+Start with linear scaling $Y = 2X$ for $X \sim \text{Expo}(1)$, where the inverse map $x = y / 2$ has derivative $dx/dy = 0.5$. Add a chunk to `analysis.qmd` for `y` equal to `0.5`, `1`, `2`, and `4` comparing `naive_plugin` ($f_X(y/2)$ without $|dx/dy|$), `jacobian_pdf` ($f_X(y/2) \cdot 0.5$), `exact_dexp` (`dexp(y, rate = 0.5)`), and the numerical integrals `naive_area` and `jacobian_area` from `0` to `Inf` via `integrate()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-1
+#| echo: false
+learnr2::question(
+  "Start with linear scaling Y = 2X for X ~ Expo(1), where the inverse map x = y / 2 has derivative dx/dy = 0.5. Add a chunk to analysis.qmd for y equal to 0.5, 1, 2, and 4 comparing naive_plugin (f_X(y/2) without |dx/dy|), jacobian_pdf (f_X(y/2) * 0.5), exact_dexp (dexp(y, rate = 0.5)), and the numerical integrals naive_area and jacobian_area from 0 to Inf via integrate(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-1-answer
+#| echo: true
+tibble(y = c(0.5, 1, 2, 4)) |>
+  mutate(
+    naive_plugin = dexp(y / 2, rate = 1),
+    jacobian_pdf = dexp(y / 2, rate = 1) * 0.5,
+    exact_dexp = dexp(y, rate = 0.5),
+    naive_area = integrate(\(t) dexp(t / 2, rate = 1), 0, Inf)$value,
+    jacobian_area = integrate(\(t) 0.5 * dexp(t / 2, rate = 1), 0, Inf)$value
+  )
+```
+
+###
+
+Doubling $X$ stretches every interval twice as wide, which makes `naive_plugin` integrate to `2.00` instead of `1.00`. Multiplying by $|dx/dy| = 0.5$ halves every density height (`0.303` vs `0.607` at $y = 1$) to match `dexp(y, rate = 0.5)` and restore `jacobian_area` to `1.000`.
+
+### Exercise 2
+
+Now apply nonlinear change of variables to the Lognormal transformation $Y = e^Z$ for $Z \sim \mathcal{N}(0, 1)$, where $z = \ln y$ gives $|dz/dy| = 1 / y$ on $y > 0$. Replace the code in that chunk with a tibble at `y` equal to `0.25`, `0.5`, `1`, `2`, and `4` showing `naive_plugin` (`dnorm(log(y))`), `jacobian` (`1 / y`), `formula_pdf` (`dnorm(log(y)) / y`), and `exact_dlnorm` (`dlnorm(y, meanlog = 0, sdlog = 1)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-2
+#| echo: false
+learnr2::question(
+  "Now apply nonlinear change of variables to the Lognormal transformation Y = exp(Z) for Z ~ N(0, 1), where z = log(y) gives |dz/dy| = 1 / y on y > 0. Replace the code in that chunk with a tibble at y equal to 0.25, 0.5, 1, 2, and 4 showing naive_plugin (dnorm(log(y))), jacobian (1 / y), formula_pdf (dnorm(log(y)) / y), and exact_dlnorm (dlnorm(y, meanlog = 0, sdlog = 1)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-2-answer
+#| echo: true
+tibble(y = c(0.25, 0.5, 1, 2, 4)) |>
+  mutate(
+    naive_plugin = dnorm(log(y)),
+    jacobian = 1 / y,
+    formula_pdf = dnorm(log(y)) / y,
+    exact_dlnorm = dlnorm(y, meanlog = 0, sdlog = 1)
+  )
+```
+
+###
+
+Even though `naive_plugin` is symmetric at `y = 0.5` and `y = 2` (`0.314` each), the variable Jacobian `1 / y` doubles the density at `y = 0.5` to `0.627` (higher than `0.399` at `y = 1`) and halves it at `y = 2` to `0.157`. Compressing $(-\infty, 0)$ into $(0, 1)$ piles up density near `0.5` while stretching $(0, \infty)$ across $(1, \infty)$ creates a long right tail.
+
+### Exercise 3
+
+Check how exponentiation treats quantiles versus expectations by simulation. Replace the code in that chunk so that, with random seed `1` and `20,000` draws of $Z \sim \mathcal{N}(0, 1)$ transformed into $Y = e^Z$, it summarizes `sim_median`, `exact_median` ($e^0$), `sim_mean`, `exact_mean` ($e^{0.5}$), `sim_sd`, and `exact_sd` ($\sqrt{(e - 1)e}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-3
+#| echo: false
+learnr2::question(
+  "Check how exponentiation treats quantiles versus expectations by simulation. Replace the code in that chunk so that, with random seed 1 and 20,000 draws of Z ~ N(0, 1) transformed into Y = exp(Z), it summarizes sim_median, exact_median (exp(0)), sim_mean, exact_mean (exp(0.5)), sim_sd, and exact_sd (sqrt((exp(1) - 1) * exp(1))). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-3-answer
+#| echo: true
+set.seed(1)
+tibble(z = rnorm(20000), y = exp(z)) |>
+  summarize(
+    sim_median = median(y),
+    exact_median = exp(0),
+    sim_mean = mean(y),
+    exact_mean = exp(0.5),
+    sim_sd = sd(y),
+    exact_sd = sqrt((exp(1) - 1) * exp(1))
+  )
+```
+
+###
+
+Strictly increasing transformations preserve quantiles (`sim_median` is `0.983` against `exact_median` of `1.00`), because $Z \le 0$ happens if and only if $e^Z \le 1$. Expectations do not commute with nonlinear functions: upward curvature pulls `sim_mean` and `exact_mean` up to `1.65` ($e^{1/2} > e^0 = 1$) with standard deviation `2.14` (`2.16` exact).
+
+### Exercise 4
+
+Derive the heavy-tailed Cauchy distribution via $X = \tan(\pi(U - 0.5))$ for $U \sim \text{Unif}(0, 1)$, where $u = 0.5 + \arctan(x)/\pi$ has derivative $du/dx = \frac{1}{\pi(1 + x^2)}$. Replace the code in that chunk so that, with random seed `1` and `20,000` draws of $X = \tan(\pi(U - 0.5))$, it builds a table at `cutoff` values `1`, `2`, `5`, `10`, and `50` showing `formula_pdf`, `exact_dcauchy` (`dcauchy(cutoff)`), empirical two-sided tail share `sim_tail` ($P(|X| > c)$), `cauchy_tail`, and standard Normal `normal_tail`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-4
+#| echo: false
+learnr2::question(
+  "Derive the heavy-tailed Cauchy distribution via X = tan(pi * (U - 0.5)) for U ~ Unif(0, 1), where u = 0.5 + atan(x) / pi has derivative du/dx = 1 / (pi * (1 + x^2)). Replace the code in that chunk so that, with random seed 1 and 20,000 draws of X = tan(pi * (U - 0.5)), it builds a table at cutoff values 1, 2, 5, 10, and 50 showing formula_pdf, exact_dcauchy (dcauchy(cutoff)), empirical two-sided tail share sim_tail (P(|X| > c)), cauchy_tail, and standard Normal normal_tail. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-4-answer
+#| echo: true
+set.seed(1)
+tibble(x = tan(pi * (runif(20000) - 0.5))) |>
+  reframe(
+    cutoff = c(1, 2, 5, 10, 50),
+    formula_pdf = 1 / (pi * (1 + cutoff^2)),
+    exact_dcauchy = dcauchy(cutoff),
+    sim_tail = map_dbl(cutoff, \(c) mean(abs(x) > c)),
+    cauchy_tail = 2 * pcauchy(cutoff, lower.tail = FALSE),
+    normal_tail = 2 * pnorm(cutoff, lower.tail = FALSE)
+  )
+```
+
+###
+
+Half of all Cauchy draws fall outside $[-1, 1]$ (`sim_tail` = `0.502` vs `0.500` exact and `0.317` Normal), and `1.26%` exceed `50` in magnitude (`0.0127` exact) where `normal_tail` underflows to `0`. Because $1 / (\pi(1 + x^2))$ decays quadratically, $\int_{-\infty}^{\infty} |x| f_X(x)\,dx = \infty$ and the Cauchy mean does not exist.
+
+### Exercise 5
+
+When a transformation is many-to-one rather than monotonic, every preimage root contributes its own $|dx/dy|$ term. For $Z \sim \mathcal{N}(0, 1)$ and $Y = Z^2$, both $+\sqrt{y}$ and $-\sqrt{y}$ map to $y > 0$ with $|dz/dy| = \frac{1}{2\sqrt{y}}$ each. Replace the code in that chunk with a tibble at `y` equal to `0.1`, `0.5`, `1`, `2`, and `4` comparing `one_branch` ($\varphi(\sqrt{y}) / (2\sqrt{y})$), `two_branch_pdf` ($\varphi(\sqrt{y}) / \sqrt{y}$), `exact_gamma` (`dgamma(y, shape = 0.5, rate = 0.5)`), and `exact_chisq1` (`dchisq(y, df = 1)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-5
+#| echo: false
+learnr2::question(
+  "When a transformation is many-to-one rather than monotonic, every preimage root contributes its own |dx/dy| term. For Z ~ N(0, 1) and Y = Z^2, both +sqrt(y) and -sqrt(y) map to y > 0 with |dz/dy| = 1 / (2 * sqrt(y)) each. Replace the code in that chunk with a tibble at y equal to 0.1, 0.5, 1, 2, and 4 comparing one_branch (dnorm(sqrt(y)) / (2 * sqrt(y))), two_branch_pdf (dnorm(sqrt(y)) / sqrt(y)), exact_gamma (dgamma(y, shape = 0.5, rate = 0.5)), and exact_chisq1 (dchisq(y, df = 1)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-5-answer
+#| echo: true
+tibble(y = c(0.1, 0.5, 1, 2, 4)) |>
+  mutate(
+    one_branch = dnorm(sqrt(y)) / (2 * sqrt(y)),
+    two_branch_pdf = dnorm(sqrt(y)) / sqrt(y),
+    exact_gamma = dgamma(y, shape = 0.5, rate = 0.5),
+    exact_chisq1 = dchisq(y, df = 1)
+  )
+```
+
+###
+
+Forgetting the negative root leaves `one_branch` at exactly half the true density (`0.121` vs `0.242` at $y = 1$), whereas summing both symmetric branches matches $\text{Gamma}(1/2, 1/2) = \chi^2_1$ everywhere. Near zero, the Jacobian factor $1/\sqrt{y}$ sends the density surging to `1.20` at $y = 0.1$ because squaring crushes values in $(-0.316, 0.316)$ into $(0, 0.1)$.
+
+### Exercise 6
+
+In two dimensions, mapping $(R, \Theta)$ to Cartesian coordinates $(Z_1, Z_2) = (R\cos\Theta, R\sin\Theta)$ scales area by the $2 \times 2$ Jacobian determinant $\det \frac{\partial(z_1, z_2)}{\partial(r, \theta)} = (\cos\theta)(r\cos\theta) - (-r\sin\theta)(\sin\theta)$. Replace the code in that chunk with a four-row tibble at `r = c(0.5, 1, 2, 3)` and `theta = c(pi / 6, pi / 3, 3 * pi / 4, 4 * pi / 3)` showing `det_jacobian`, the polar radial density `rayleigh_pdf` ($r e^{-r^2/2}$), `rayleigh_surv` ($e^{-r^2/2}$), and `expo_half_surv` (`pexp(r^2, rate = 0.5, lower.tail = FALSE)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-6
+#| echo: false
+learnr2::question(
+  "In two dimensions, mapping (R, Theta) to Cartesian coordinates (Z_1, Z_2) = (R * cos(Theta), R * sin(Theta)) scales area by the 2 x 2 Jacobian determinant cos(theta) * (r * cos(theta)) - (-r * sin(theta)) * sin(theta). Replace the code in that chunk with a four-row tibble at r = c(0.5, 1, 2, 3) and theta = c(pi / 6, pi / 3, 3 * pi / 4, 4 * pi / 3) showing det_jacobian, the polar radial density rayleigh_pdf (r * exp(-r^2 / 2)), rayleigh_surv (exp(-r^2 / 2)), and expo_half_surv (pexp(r^2, rate = 0.5, lower.tail = FALSE)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-6-answer
+#| echo: true
+tibble(
+  r = c(0.5, 1, 2, 3),
+  theta = c(pi / 6, pi / 3, 3 * pi / 4, 4 * pi / 3)
+) |>
+  mutate(
+    det_jacobian = cos(theta) * (r * cos(theta)) - (-r * sin(theta)) * sin(theta),
+    rayleigh_pdf = r * exp(-r^2 / 2),
+    rayleigh_surv = exp(-r^2 / 2),
+    expo_half_surv = pexp(r^2, rate = 0.5, lower.tail = FALSE)
+  )
+```
+
+###
+
+At every angle `theta`, `det_jacobian` simplifies via $\cos^2\theta + \sin^2\theta = 1$ to `r` (`0.5`, `1`, `2`, `3`), factoring the joint Normal density $\frac{1}{2\pi} e^{-(z_1^2 + z_2^2)/2}$ into uniform angle $\frac{1}{2\pi}$ times Rayleigh radius $r e^{-r^2/2}$. Matching `rayleigh_surv` and `expo_half_surv` (`0.607` at $r = 1$, `0.135` at $r = 2$) confirms that squared radius $R^2 = Z_1^2 + Z_2^2$ follows $\text{Expo}(1/2)$ independent of $\Theta \sim \text{Unif}(0, 2\pi)$.
+
+### Exercise 7
+
+Reverse that polar factorization to implement the Box-Muller Normal generator: draw independent $U_1, U_2 \sim \text{Unif}(0, 1)$, set $R = \sqrt{-2\ln U_1}$ and $\Theta = 2\pi U_2$, and compute $Z_1 = R\cos\Theta$ and $Z_2 = R\sin\Theta$. Replace the code in that chunk so that, with random seed `1` and `20,000` uniform pairs, it summarizes `mean_z1`, `sd_z1`, `mean_z2`, `sd_z2`, `cor_z1_z2`, `within_196` ($P(|Z_1| \le 1.96)$), and `both_pos` ($P(Z_1 > 0 \text{ and } Z_2 > 0)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-7
+#| echo: false
+learnr2::question(
+  "Reverse that polar factorization to implement the Box-Muller Normal generator: draw independent U_1, U_2 ~ Unif(0, 1), set R = sqrt(-2 * log(U_1)) and Theta = 2 * pi * U_2, and compute Z_1 = R * cos(Theta) and Z_2 = R * sin(Theta). Replace the code in that chunk so that, with random seed 1 and 20,000 uniform pairs, it summarizes mean_z1, sd_z1, mean_z2, sd_z2, cor_z1_z2, within_196 (P(|Z_1| <= 1.96)), and both_pos (P(Z_1 > 0 and Z_2 > 0)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-7-answer
+#| echo: true
+set.seed(1)
+tibble(u1 = runif(20000), u2 = runif(20000)) |>
+  mutate(
+    r = sqrt(-2 * log(u1)),
+    theta = 2 * pi * u2,
+    z1 = r * cos(theta),
+    z2 = r * sin(theta)
+  ) |>
+  summarize(
+    mean_z1 = mean(z1),
+    sd_z1 = sd(z1),
+    mean_z2 = mean(z2),
+    sd_z2 = sd(z2),
+    cor_z1_z2 = cor(z1, z2),
+    within_196 = mean(abs(z1) <= 1.96),
+    both_pos = mean(z1 > 0 & z2 > 0)
+  )
+```
+
+###
+
+Although $\Phi^{-1}(u)$ has no elementary closed form for a single Normal variable, transforming two uniforms jointly yields exact independent $\mathcal{N}(0, 1)$ coordinates (`sd_z1` = `0.996`, `sd_z2` = `1.01`, `cor_z1_z2` = `0.00671`). Exactly `95.1%` of `z1` values fall inside $[-1.96, 1.96]$ (`95.0%` theoretical) and `25.1%` of pairs land in the first quadrant (`0.250` theoretical).
+
+### Exercise 8
+
+Turn to *convolutions*, which give the distribution of $T = X + Y$ for independent variables by summing or integrating over every split $(x, t - x)$. Replace the code in that chunk to verify the discrete convolution $P(T = t) = \sum_{x=0}^t P(X = x) P(Y = t - x)$ for independent $X \sim \text{Pois}(2)$ and $Y \sim \text{Pois}(3)$ across `t` from `0` through `8`, showing `conv_prob`, `exact_pois5` (`dpois(t, lambda = 5)`), and `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-8
+#| echo: false
+learnr2::question(
+  "Turn to convolutions, which give the distribution of T = X + Y for independent variables by summing or integrating over every split (x, t - x). Replace the code in that chunk to verify the discrete convolution P(T = t) = sum_{x=0}^t P(X = x) * P(Y = t - x) for independent X ~ Pois(2) and Y ~ Pois(3) across t from 0 through 8, showing conv_prob, exact_pois5 (dpois(t, lambda = 5)), and abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-8-answer
+#| echo: true
+tibble(t = 0:8) |>
+  mutate(
+    conv_prob = map_dbl(t, \(k) sum(dpois(0:k, lambda = 2) * dpois(k:0, lambda = 3))),
+    exact_pois5 = dpois(t, lambda = 5),
+    abs_diff = abs(conv_prob - exact_pois5)
+  )
+```
+
+###
+
+Summing all `t + 1` disjoint splits $(x, t - x)$ matches `dpois(t, lambda = 5)` to floating-point precision (`abs_diff` at most `5.55e-17`), including the twin modes at `t = 4` and `t = 5` (`0.175` each). Algebraically, factoring out $e^{-5} / t!$ turns the convolution sum into the binomial expansion $\sum_{x=0}^t \binom{t}{x} 2^x 3^{t-x} = 5^t$.
+
+### Exercise 9
+
+For continuous independent variables, convolution replaces the sum with $f_T(t) = \int_{-\infty}^{\infty} f_X(x) f_Y(t - x)\,dx$, where support indicators determine the active integration limits. Replace the code in that chunk with a tibble at `t` equal to `0.25`, `0.5`, `1.0`, `1.5`, and `1.75` comparing numerical `integrate()` convolutions against closed-form densities for two $\text{Unif}(0, 1)$ draws (`unif_conv_int` vs tent `unif_tent_exact = 1 - abs(t - 1)`) and two $\text{Expo}(2)$ draws (`expo_conv_int` vs `gamma2_exact = dgamma(t, shape = 2, rate = 2)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-9
+#| echo: false
+learnr2::question(
+  "For continuous independent variables, convolution replaces the sum with f_T(t) = integral of f_X(x) * f_Y(t - x) dx, where support indicators determine the active integration limits. Replace the code in that chunk with a tibble at t equal to 0.25, 0.5, 1.0, 1.5, and 1.75 comparing numerical integrate() convolutions against closed-form densities for two Unif(0, 1) draws (unif_conv_int vs unif_tent_exact = 1 - abs(t - 1)) and two Expo(2) draws (expo_conv_int vs gamma2_exact = dgamma(t, shape = 2, rate = 2)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-9-answer
+#| echo: true
+tibble(t = c(0.25, 0.5, 1.0, 1.5, 1.75)) |>
+  mutate(
+    unif_conv_int = map_dbl(
+      t,
+      \(s) integrate(\(x) dunif(x) * dunif(s - x), lower = -0.5, upper = 2.5, subdivisions = 500L)$value
+    ),
+    unif_tent_exact = 1 - abs(t - 1),
+    expo_conv_int = map_dbl(
+      t,
+      \(s) integrate(\(x) dexp(x, 2) * dexp(s - x, 2), lower = 0, upper = s)$value
+    ),
+    gamma2_exact = dgamma(t, shape = 2, rate = 2)
+  )
+```
+
+###
+
+Two $\text{Unif}(0, 1)$ variables overlap on $\max(0, t - 1) \le x \le \min(1, t)$, producing a symmetric triangular tent that climbs from `0.25` to `1.00` at $t = 1$ and drops back to `0.25` at $t = 1.75$. Two $\text{Expo}(2)$ waits integrate the constant product $4 e^{-2x} e^{-2(t-x)} = 4 e^{-2t}$ across $0 \le x \le t$, yielding $4t e^{-2t}$ (`0.736` at $t = 0.5$ and `0.541` at $t = 1.0$).
+
+### Exercise 10
+
+Iterating that Exponential convolution proves that summing $n$ independent $\text{Expo}(\lambda)$ waiting stages yields $T_n \sim \text{Gamma}(n, \lambda)$ with PDF $\frac{\lambda^n}{(n - 1)!} t^{n - 1} e^{-\lambda t}$. Replace the code in that chunk so that, with random seed `1` and `20,000` simulated sums of `n` independent `Expo(rate = 2)` draws for `n` in `1, 2, 4, 8`, it compares `sim_mean`, `exact_mean` (`n / 2`), `sim_var`, `exact_var` (`n / 4`), `sim_gt_2` ($P(T_n > 2)$), and `exact_gt_2` (`pgamma(2, shape = n, rate = 2, lower.tail = FALSE)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: change-of-variables-10
+#| echo: false
+learnr2::question(
+  "Iterating that Exponential convolution proves that summing n independent Expo(lambda) waiting stages yields T_n ~ Gamma(n, lambda). Replace the code in that chunk so that, with random seed 1 and 20,000 simulated sums of n independent Expo(rate = 2) draws for n in 1, 2, 4, 8, it compares sim_mean, exact_mean (n / 2), sim_var, exact_var (n / 4), sim_gt_2 (P(T_n > 2)), and exact_gt_2 (pgamma(2, shape = n, rate = 2, lower.tail = FALSE)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-10-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(1L, 2L, 4L, 8L)) |>
+  mutate(
+    draws = map(n, \(k) rowSums(matrix(rexp(20000 * k, rate = 2), ncol = k))),
+    sim_mean = map_dbl(draws, mean),
+    exact_mean = n / 2,
+    sim_var = map_dbl(draws, var),
+    exact_var = n / 4,
+    sim_gt_2 = map_dbl(draws, \(d) mean(d > 2)),
+    exact_gt_2 = pgamma(2, shape = n, rate = 2, lower.tail = FALSE)
+  ) |>
+    select(-draws)
+```
+
+###
+
+Adding independent rate-`2` stages scales both mean (`0.5`, `1.0`, `2.0`, `4.0`) and variance (`0.25`, `0.50`, `1.00`, `2.00`) linearly in `n`, while the chance of waiting past `2` units jumps from `0.0189` (`0.0183` exact) at `n = 1` to `0.431` (`0.433`) at `n = 4` and `0.948` (`0.949`) at `n = 8`.
+
+### Exercise 11
+
+Build a rough four-panel density plot bringing together this section's four main constructions before polishing it. Replace the code in that chunk so that, with random seed `1`, `20,000` uniform pairs `(u1, u2)`, and `20,000` four-stage `Expo(2)` sums, it plots a faceted kernel density chart (`scales = "free"`) for `"1. Lognormal: exp(0.5 * Z)"`, `"2. Box-Muller Normal: Z"`, `"3. Uniform Sum: U1 + U2"`, and `"4. Expo(2) 4-Sum: Gamma(4, 2)"` (using $Z = \sqrt{-2\ln U_1}\cos(2\pi U_2)$). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: change-of-variables-11
+#| echo: false
+learnr2::question(
+  "Build a rough four-panel density plot bringing together this section's four main constructions before polishing it. Replace the code in that chunk so that, with random seed 1, 20,000 uniform pairs (u1, u2), and 20,000 four-stage Expo(2) sums, it plots a faceted kernel density chart (scales = \"free\") for \"1. Lognormal: exp(0.5 * Z)\", \"2. Box-Muller Normal: Z\", \"3. Uniform Sum: U1 + U2\", and \"4. Expo(2) 4-Sum: Gamma(4, 2)\" (using Z = sqrt(-2 * log(U_1)) * cos(2 * pi * U_2)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-11-answer
+#| echo: true
+#| fig-alt: "Four-panel faceted kernel density chart across 20,000 simulated draws with free horizontal and vertical axes. Panel 1 shows a right-skewed Lognormal curve peaking below 1 and trailing past 6, Panel 2 shows a symmetric bell curve centered at 0 between -4 and 4, Panel 3 shows a triangular tent peaking at 1 across 0 to 2, and Panel 4 shows a right-skewed Gamma(4, 2) curve peaking near 1.5 and trailing past 7."
+set.seed(1)
+tibble(
+  u1 = runif(20000),
+  u2 = runif(20000),
+  g4 = rowSums(matrix(rexp(20000 * 4, rate = 2), ncol = 4))
+) |>
+  transmute(
+    `1. Lognormal: exp(0.5 * Z)` = exp(0.5 * sqrt(-2 * log(u1)) * cos(2 * pi * u2)),
+    `2. Box-Muller Normal: Z` = sqrt(-2 * log(u1)) * cos(2 * pi * u2),
+    `3. Uniform Sum: U1 + U2` = u1 + u2,
+    `4. Expo(2) 4-Sum: Gamma(4, 2)` = g4
+  ) |>
+  pivot_longer(everything(), names_to = "panel", values_to = "x") |>
+  ggplot(aes(x = x)) +
+  geom_density(fill = "steelblue", alpha = 0.4) +
+  facet_wrap(~ panel, scales = "free")
+```
+
+###
+
+Starting from simple $\text{Unif}(0, 1)$ and $\text{Expo}(2)$ inputs, polar and exponential Jacobians sculpt symmetric Normal and right-skewed Lognormal curves while convolutions turn flat uniforms into a sharp tent on $[0, 2]$ and memoryless exponentials into a smooth unimodal `Gamma(4, 2)` curve peaking at $(4 - 1) / 2 = 1.50$.
+
+### Exercise 12
+
+Polish that four-panel density figure into a finished graphic that tests all four simulated shapes directly against exact analytical PDFs. Overlay dashed red curves for `dlnorm(x, 0, 0.5)`, `dnorm(x)`, `1 - abs(x - 1)`, and `dgamma(x, 4, 2)`, set kernel `adjust = 0.8`, remove the vertical density axis, ticks, and label completely, apply `theme_minimal()`, and add a clear title, a subtitle citing concrete means (`1.13` for Lognormal and `2.01` for `Gamma(4, 2)`), an x-axis label, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: change-of-variables-12
+#| echo: false
+learnr2::question(
+  "Polish that four-panel density figure into a finished graphic that tests all four simulated shapes directly against exact analytical PDFs. Overlay dashed red curves for dlnorm(x, 0, 0.5), dnorm(x), 1 - abs(x - 1), and dgamma(x, 4, 2), set kernel adjust = 0.8, remove the vertical density axis, ticks, and label completely, apply theme_minimal(), and add a clear title, a subtitle citing concrete means (1.13 for Lognormal and 2.01 for Gamma(4, 2)), an x-axis label, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: change-of-variables-12-answer
+#| echo: true
+#| fig-alt: "Polished four-panel faceted density plot of 20,000 simulated draws in blue overlaid with dashed red exact PDFs and no vertical axis ticks. Simulated densities closely track exact dlnorm(x, 0, 0.5) (mean 1.13), Box-Muller dnorm(x) on -4 to 4, the triangular tent 1 - |x - 1| on 0 to 2, and dgamma(x, 4, 2) (mean 2.01)."
+set.seed(1)
+tibble(
+  u1 = runif(20000),
+  u2 = runif(20000),
+  g4 = rowSums(matrix(rexp(20000 * 4, rate = 2), ncol = 4))
+) |>
+  transmute(
+    `1. Lognormal: exp(0.5 * Z)` = exp(0.5 * sqrt(-2 * log(u1)) * cos(2 * pi * u2)),
+    `2. Box-Muller Normal: Z` = sqrt(-2 * log(u1)) * cos(2 * pi * u2),
+    `3. Uniform Sum: U1 + U2` = u1 + u2,
+    `4. Expo(2) 4-Sum: Gamma(4, 2)` = g4
+  ) |>
+  pivot_longer(everything(), names_to = "panel", values_to = "x") |>
+  ggplot(aes(x = x)) +
+  geom_density(
+    adjust = 0.8,
+    fill = "#2b6cb0",
+    alpha = 0.3,
+    color = "#2b6cb0",
+    linewidth = 0.7
+  ) +
+  geom_line(
+    data = bind_rows(
+      tibble(panel = "1. Lognormal: exp(0.5 * Z)", x = seq(0.02, 7.3, length.out = 250), pdf = dlnorm(x, 0, 0.5)),
+      tibble(panel = "2. Box-Muller Normal: Z", x = seq(-4, 4, length.out = 250), pdf = dnorm(x)),
+      tibble(panel = "3. Uniform Sum: U1 + U2", x = seq(0, 2, length.out = 250), pdf = 1 - abs(x - 1)),
+      tibble(panel = "4. Expo(2) 4-Sum: Gamma(4, 2)", x = seq(0, 8.4, length.out = 250), pdf = dgamma(x, 4, 2))
+    ),
+    aes(y = pdf),
+    linetype = "dashed",
+    linewidth = 0.85,
+    color = "#c53030"
+  ) +
+  facet_wrap(~ panel, scales = "free") +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  ) +
+  labs(
+    title = "Jacobian Transformations and Convolutions Across 20,000 Simulated Draws",
+    subtitle = "Simulated densities track exact PDFs for Lognormal (mean 1.13), Box-Muller N(0, 1), Unif tent, and Gamma(4, 2) (mean 2.01)",
+    x = "Transformed or Summed Value",
+    y = NULL,
+    caption = "Source: Monte Carlo simulation (20,000 draws, seed = 1) vs exact PDFs (dashed)"
+  )
+```
+
+###
+
+Every dashed analytical curve aligns tightly with its `20,000`-draw empirical counterpart, including the sharp derivative corner at $x = 1$ on the Uniform convolution tent where the active integration interval switches from $[0, t]$ to $[t - 1, 1]$.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Verify Jacobians, Box-Muller normals, and convolutions
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: change-of-variables-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Verify Jacobians, Box-Muller normals, and convolutions In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c41b2e (HEAD -> main, origin/main) Verify Jacobians, Box-Muller normals, and convolutions
+4f10d83 Initial commit
+```
+
+###
+
+Multivariable Jacobians do even more than compute marginal densities: when a joint density factors cleanly in transformed coordinates, a single determinant proves both marginal formulas and unexpected independence results at once.
+
+## Beta-Gamma independence and order statistics
+
+In the chapter's *bank-post-office* story, waiting $X \sim \text{Gamma}(a, \lambda)$ minutes at a bank and $Y \sim \text{Gamma}(b, \lambda)$ minutes independently at a post office produces a total wait $T = X + Y \sim \text{Gamma}(a + b, \lambda)$ that is completely independent of the bank's fraction of time $W = X / (X + Y) \sim \text{Beta}(a, b)$. That Beta-Gamma algebra also governs *order statistics* $X_{(1)} \le \dots \le X_{(n)}$, explaining why sorted Uniform draws follow exact Beta distributions with evenly spaced expectations.
+
+### Exercise 1
+
+Test the 2D Jacobian behind bank-post-office independence for $a = 3$, $b = 5$, and $\lambda = 2$, where $(T, W) = (X + Y, X / (X + Y))$ has inverse $(x, y) = (tw, t(1 - w))$ and determinant $w(-t) - t(1 - w) = -t$. Start a new chunk in `analysis.qmd` at `(t, w)` pairs `(2, 0.25)`, `(4, 0.25)`, `(4, 0.60)`, and `(6, 0.50)` comparing `det_j` ($|-t|$), `jacobian_pdf` ($f_X(tw) f_Y(t(1 - w)) |J|$), `gamma_beta_pdf` (`dgamma(t, 8, 2) * dbeta(w, 3, 5)`), and `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-1
+#| echo: false
+learnr2::question(
+  "Test the 2D Jacobian behind bank-post-office independence for a = 3, b = 5, and lambda = 2, where (T, W) = (X + Y, X / (X + Y)) has inverse (x, y) = (t * w, t * (1 - w)) and determinant w * (-t) - t * (1 - w) = -t. Start a new chunk in analysis.qmd at (t, w) pairs (2, 0.25), (4, 0.25), (4, 0.60), and (6, 0.50) comparing det_j (|-t|), jacobian_pdf (dgamma(t * w, 3, 2) * dgamma(t * (1 - w), 5, 2) * det_j), gamma_beta_pdf (dgamma(t, 8, 2) * dbeta(w, 3, 5)), and abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-1-answer
+#| echo: true
+tibble(
+  t = c(2, 4, 4, 6),
+  w = c(0.25, 0.25, 0.60, 0.50)
+) |>
+  mutate(
+    det_j = abs(w * (-t) - t * (1 - w)),
+    jacobian_pdf = dgamma(t * w, 3, 2) * dgamma(t * (1 - w), 5, 2) * det_j,
+    gamma_beta_pdf = dgamma(t, 8, 2) * dbeta(w, 3, 5),
+    abs_diff = abs(jacobian_pdf - gamma_beta_pdf)
+  )
+```
+
+###
+
+Multiplying $(tw)^{a-1} (t(1 - w))^{b-1} e^{-\lambda t}$ by `det_j = t` supplies the exact extra factor of $t$ needed to separate $t^{a+b-1} e^{-\lambda t}$ from $w^{a-1}(1 - w)^{b-1}$ (`abs_diff` at most `3.33e-16`). Because $f_{T,W}(t, w)$ factors into `dgamma(t, 8, 2)` times `dbeta(w, 3, 5)` over the rectangle $(0, \infty) \times (0, 1)$, $T$ and $W$ are independent.
+
+### Exercise 2
+
+Verify that independence and exact Beta-Gamma moments by Monte Carlo simulation. Replace the code in that chunk so that, with random seed `1` and `20,000` independent draws of $X \sim \text{Gamma}(3, 2)$ and $Y \sim \text{Gamma}(5, 2)$, it computes $T = X + Y$ and $W = X / (X + Y)$ and summarizes `mean_t`, `exact_t` (`8 / 2`), `mean_w`, `exact_w` (`3 / 8`), `var_w`, `exact_var_w` ($\frac{3 \cdot 5}{8^2 \cdot 9}$), and `cor_t_w` (`cor(t, w)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-2
+#| echo: false
+learnr2::question(
+  "Verify that independence and exact Beta-Gamma moments by Monte Carlo simulation. Replace the code in that chunk so that, with random seed 1 and 20,000 independent draws of X ~ Gamma(3, 2) and Y ~ Gamma(5, 2), it computes T = X + Y and W = X / (X + Y) and summarizes mean_t, exact_t (8 / 2), mean_w, exact_w (3 / 8), var_w, exact_var_w ((3 * 5) / (8^2 * 9)), and cor_t_w (cor(t, w)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-2-answer
+#| echo: true
+set.seed(1)
+tibble(
+  x = rgamma(20000, shape = 3, rate = 2),
+  y = rgamma(20000, shape = 5, rate = 2),
+  t = x + y,
+  w = x / (x + y)
+) |>
+  summarize(
+    mean_t = mean(t),
+    exact_t = 8 / 2,
+    mean_w = mean(w),
+    exact_w = 3 / 8,
+    var_w = var(w),
+    exact_var_w = (3 * 5) / (8^2 * 9),
+    cor_t_w = cor(t, w)
+  )
+```
+
+###
+
+Even though $T = X + Y$ sits in the denominator of $W = X / (X + Y)$, `cor_t_w` is `0.00149` (indistinguishable from `0`). Independence also explains why $E(X / (X + Y)) = 0.375$ (`mean_w` = `0.378`) equals $E(X) / E(X + Y)$: writing $X = T \cdot W$ gives $E(X) = E(T)E(W)$ directly without Lotus integration.
+
+### Exercise 3
+
+Check both `dbeta()` alignment and conditional invariance of $T$ across slices of $W$. Replace the code in that chunk so that, with random seed `1` and `20,000` draws of $X \sim \text{Gamma}(3, 2)$ and $Y \sim \text{Gamma}(5, 2)$, it groups $W = X / (X + Y)$ into five width-`0.2` bins on `[0, 1]` and reports `draws`, `mean_t` inside each bin, empirical bin density `emp_density` (`(draws / 20000) / 0.2`), midpoint `mid`, `dbeta_mid` (`dbeta(mid, 3, 5)`), and `exact_bin_density` via `pbeta()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-3
+#| echo: false
+learnr2::question(
+  "Check both dbeta() alignment and conditional invariance of T across slices of W. Replace the code in that chunk so that, with random seed 1 and 20,000 draws of X ~ Gamma(3, 2) and Y ~ Gamma(5, 2), it groups W = X / (X + Y) into five width-0.2 bins on [0, 1] and reports draws, mean_t inside each bin, empirical bin density emp_density ((draws / 20000) / 0.2), midpoint mid, dbeta_mid (dbeta(mid, 3, 5)), and exact_bin_density via pbeta(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-3-answer
+#| echo: true
+set.seed(1)
+tibble(
+  x = rgamma(20000, shape = 3, rate = 2),
+  y = rgamma(20000, shape = 5, rate = 2),
+  t = x + y,
+  w = x / (x + y),
+  w_bin = cut(w, breaks = seq(0, 1, by = 0.2), include.lowest = TRUE)
+) |>
+  summarize(
+    draws = n(),
+    mean_t = mean(t),
+    emp_density = (n() / 20000) / 0.2,
+    .by = w_bin
+  ) |>
+  arrange(w_bin) |>
+  mutate(
+    mid = seq(0.1, 0.9, by = 0.2),
+    dbeta_mid = dbeta(mid, 3, 5),
+    exact_bin_density = (pbeta(mid + 0.1, 3, 5) - pbeta(mid - 0.1, 3, 5)) / 0.2
+  )
+```
+
+###
+
+Across every slice of bank share $W$—from `[0, 0.2]` (`2,893` draws) to `(0.8, 1]` (`104` draws)—average total wait `mean_t` stays anchored at `4.00` to `4.02`, while `emp_density` tracks `dbeta_mid` and `exact_bin_density` (`2.13` vs `2.16` on `(0.2, 0.4]` and `1.64` vs `1.62` on `(0.4, 0.6]`).
+
+### Exercise 4
+
+See why *equal rates* $\lambda$ are essential to bank-post-office independence by contrasting `"Equal rates (2 and 2)"` against `"Unequal rates (1 and 4)"` for shapes `3` and `5`. Replace the code in that chunk so that, with random seed `1` and `20,000` draws per regime, it summarizes `cor_t_w`, average bank share on fast days `w_fast_half` ($T < \text{median}(T)$), average bank share on slow days `w_slow_half` ($T \ge \text{median}(T)$), and `shift` (`w_slow_half - w_fast_half`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-4
+#| echo: false
+learnr2::question(
+  "See why equal rates lambda are essential to bank-post-office independence by contrasting \"Equal rates (2 and 2)\" against \"Unequal rates (1 and 4)\" for shapes 3 and 5. Replace the code in that chunk so that, with random seed 1 and 20,000 draws per regime, it summarizes cor_t_w, average bank share on fast days w_fast_half (T < median(T)), average bank share on slow days w_slow_half (T >= median(T)), and shift (w_slow_half - w_fast_half). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-4-answer
+#| echo: true
+set.seed(1)
+bind_rows(
+  tibble(
+    regime = "Equal rates (2 and 2)",
+    x = rgamma(20000, shape = 3, rate = 2),
+    y = rgamma(20000, shape = 5, rate = 2)
+  ),
+  tibble(
+    regime = "Unequal rates (1 and 4)",
+    x = rgamma(20000, shape = 3, rate = 1),
+    y = rgamma(20000, shape = 5, rate = 4)
+  )
+) |>
+  mutate(t = x + y, w = x / (x + y)) |>
+  summarize(
+    cor_t_w = cor(t, w),
+    w_fast_half = mean(w[t < median(t)]),
+    w_slow_half = mean(w[t >= median(t)]),
+    shift = w_slow_half - w_fast_half,
+    .by = regime
+  )
+```
+
+###
+
+When the bank runs four times slower per stage than the post office (`rate = 1` vs `rate = 4`), `cor_t_w` jumps from `0.00149` to `0.512` and `w_slow_half` climbs from `0.603` to `0.740` (`+0.137`). Algebraically, $e^{-\lambda_X tw - \lambda_Y t(1 - w)}$ only collapses to a $w$-free factor $e^{-\lambda t}$ when $\lambda_X = \lambda_Y = \lambda$.
+
+### Exercise 5
+
+Integrating $f_{T,W}(t, w)$ to `1` in the bank-post-office derivation proves the Beta normalizing constant $\int_0^1 w^{a-1}(1 - w)^{b-1}\,dw = \frac{\Gamma(a)\Gamma(b)}{\Gamma(a + b)}$ without integration by parts. Replace the code in that chunk with a tibble across `(a, b)` pairs `(1, 1)`, `(2, 3)`, `(3, 5)`, `(0.5, 0.5)`, and `(4.5, 2.5)` comparing `num_integral` via `integrate()`, `gamma_ratio` (`gamma(a) * gamma(b) / gamma(a + b)`), `pdf_at_04` ($0.4^{a-1} 0.6^{b-1} / \text{gamma\_ratio}$), and `exact_dbeta_04` (`dbeta(0.4, a, b)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-5
+#| echo: false
+learnr2::question(
+  "Integrating f_{T,W}(t, w) to 1 in the bank-post-office derivation proves the Beta normalizing constant integral_0^1 w^(a - 1) * (1 - w)^(b - 1) dw = Gamma(a) * Gamma(b) / Gamma(a + b) without integration by parts. Replace the code in that chunk with a tibble across (a, b) pairs (1, 1), (2, 3), (3, 5), (0.5, 0.5), and (4.5, 2.5) comparing num_integral via integrate(), gamma_ratio (gamma(a) * gamma(b) / gamma(a + b)), pdf_at_04 (0.4^(a - 1) * 0.6^(b - 1) / gamma_ratio), and exact_dbeta_04 (dbeta(0.4, a, b)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-5-answer
+#| echo: true
+tibble(
+  a = c(1, 2, 3, 0.5, 4.5),
+  b = c(1, 3, 5, 0.5, 2.5)
+) |>
+  mutate(
+    num_integral = map2_dbl(a, b, \(p, q) integrate(\(w) w^(p - 1) * (1 - w)^(q - 1), 0, 1)$value),
+    gamma_ratio = gamma(a) * gamma(b) / gamma(a + b),
+    pdf_at_04 = 0.4^(a - 1) * 0.6^(b - 1) / gamma_ratio,
+    exact_dbeta_04 = dbeta(0.4, a, b)
+  )
+```
+
+###
+
+Every `gamma_ratio` matches `num_integral` (`0.0833` at `(2, 3)`, `0.00952` at `(3, 5)`, and `3.14` at `(0.5, 0.5)`), turning `pdf_at_04` into `exact_dbeta_04` (`2.18` for `Beta(3, 5)`). At $a = b = 0.5$, $\int_0^1 w^{-1/2}(1 - w)^{-1/2}\,dw = \pi$ confirms $\Gamma(1/2) = \sqrt{\pi}$.
+
+### Exercise 6
+
+Move to *order statistics* $X_{(1)} \le X_{(2)} \le \dots \le X_{(n)}$ of i.i.d. continuous draws with CDF $F$ and PDF $f$, where $f_{X_{(j)}}(x) = n\binom{n-1}{j-1} F(x)^{j-1}(1 - F(x))^{n-j} f(x)$ and $P(X_{(j)} \le x) = P(\text{Beta}(j, n - j + 1) \le F(x))$. Replace the code in that chunk so that, with random seed `1` and `15,000` samples of size `5` from `Expo(1)`, it sorts each sample and compares `sim_mean`, `sim_le_2` ($P(X_{(j)} \le 2)$), harmonic-sum `exact_mean` ($\sum_{m = n - j + 1}^n 1 / m$), and `exact_le_2` (`pbeta(pexp(2, 1), j, 6 - j)`) at ranks `j` equal to `1`, `3`, and `5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-6
+#| echo: false
+learnr2::question(
+  "Move to order statistics X_(1) <= X_(2) <= ... <= X_(n) of i.i.d. continuous draws with CDF F and PDF f, where P(X_(j) <= x) = pbeta(F(x), j, n - j + 1). Replace the code in that chunk so that, with random seed 1 and 15,000 samples of size 5 from Expo(1), it sorts each sample and compares sim_mean, sim_le_2 (P(X_(j) <= 2)), harmonic-sum exact_mean, and exact_le_2 (pbeta(pexp(2, 1), j, 6 - j)) at ranks j equal to 1, 3, and 5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-6-answer
+#| echo: true
+set.seed(1)
+tibble(sim = rep(1:15000, each = 5), x = rexp(15000 * 5, rate = 1)) |>
+  arrange(sim, x) |>
+  mutate(j = rep(1:5, 15000)) |>
+  filter(j %in% c(1L, 3L, 5L)) |>
+  summarize(
+    sim_mean = mean(x),
+    sim_le_2 = mean(x <= 2),
+    .by = j
+  ) |>
+  mutate(
+    exact_mean = map_dbl(j, \(k) sum(1 / (5:(6 - k)))),
+    exact_le_2 = pbeta(pexp(2, rate = 1), shape1 = j, shape2 = 6 - j)
+  )
+```
+
+###
+
+With `5` competing `Expo(1)` clocks, the first finishes in `0.202` (`1/5 = 0.200` exact), the median $X_{(3)}$ finishes in `0.784` (`1/5 + 1/4 + 1/3 = 0.783`), and the last $X_{(5)}$ takes `2.30` (`2.28` exact) with only a `47.7%` (`48.3%` exact) chance of finishing by time `2`.
+
+### Exercise 7
+
+Specializing the order-statistic PDF to $U_1, \dots, U_n \stackrel{\text{i.i.d.}}{\sim} \text{Unif}(0, 1)$ gives $f_{U_{(j)}}(u) = n\binom{n-1}{j-1} u^{j-1}(1 - u)^{n-j}$, which is $\text{Beta}(j, n - j + 1)$ with mean $\frac{j}{n + 1}$ and variance $\frac{j(n - j + 1)}{(n + 1)^2(n + 2)}$. Replace the code in that chunk so that, with random seed `1` and `15,000` samples of size `n = 5` from `Unif(0, 1)`, it compares `sim_mean`, `sim_var`, `exact_mean`, `exact_var`, `formula_pdf_04` (at $u = 0.4$), and `exact_dbeta_04` (`dbeta(0.4, j, 6 - j)`) across `j = 1:5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-7
+#| echo: false
+learnr2::question(
+  "Specializing the order-statistic PDF to i.i.d. Unif(0, 1) draws gives U_(j) ~ Beta(j, n - j + 1) with mean j / (n + 1) and variance j * (n - j + 1) / ((n + 1)^2 * (n + 2)). Replace the code in that chunk so that, with random seed 1 and 15,000 samples of size n = 5 from Unif(0, 1), it compares sim_mean, sim_var, exact_mean, exact_var, formula_pdf_04 (at u = 0.4), and exact_dbeta_04 (dbeta(0.4, j, 6 - j)) across j = 1:5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-7-answer
+#| echo: true
+set.seed(1)
+tibble(sim = rep(1:15000, each = 5), u = runif(15000 * 5)) |>
+  arrange(sim, u) |>
+  mutate(j = rep(1:5, 15000)) |>
+  summarize(
+    sim_mean = mean(u),
+    sim_var = var(u),
+    .by = j
+  ) |>
+  mutate(
+    exact_mean = j / 6,
+    exact_var = j * (6 - j) / (6^2 * 7),
+    formula_pdf_04 = 5 * choose(4, j - 1) * 0.4^(j - 1) * 0.6^(5 - j),
+    exact_dbeta_04 = dbeta(0.4, j, 6 - j)
+  )
+```
+
+###
+
+Five uniform points place expected ranks evenly at `1/6`, `2/6`, `3/6`, `4/6`, and `5/6` (`0.167` to `0.833`), while `exact_var` peaks at the median `j = 3` (`0.0357` vs `0.0198` at `j = 1` and `j = 5`) because hard walls at `0` and `1` hem in the extreme ranks.
+
+### Exercise 8
+
+Connect bank-post-office algebra directly to Uniform spacings $D_1 = U_{(1)}$, $D_2 = U_{(2)} - U_{(1)}$, ..., $D_{n+1} = 1 - U_{(n)}$: dividing `n + 1` independent `Expo(1)` waits $E_k$ by their total $\sum_{i=1}^{n+1} E_i$ produces the exact joint distribution of $(D_1, \dots, D_{n+1})$. Replace the code in that chunk so that, with random seed `1` and `15,000` samples of size `n = 5`, it compares all six gaps `D_1` through `D_6` across `unif_gap_mean`, normalized Exponential `expo_ratio_mean`, `exact_mean` (`1 / 6`), `unif_gap_sd`, and `exact_sd` ($\text{Beta}(1, 5)$ SD). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-8
+#| echo: false
+learnr2::question(
+  "Connect bank-post-office algebra directly to Uniform spacings D_1 = U_(1), D_2 = U_(2) - U_(1), ..., D_(n + 1) = 1 - U_(n): dividing n + 1 independent Expo(1) waits E_k by their total sum produces the exact joint distribution of (D_1, ..., D_(n + 1)). Replace the code in that chunk so that, with random seed 1 and 15,000 samples of size n = 5, it compares all six gaps D_1 through D_6 across unif_gap_mean, normalized Exponential expo_ratio_mean, exact_mean (1 / 6), unif_gap_sd, and exact_sd (Beta(1, 5) SD). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-8-answer
+#| echo: true
+set.seed(1)
+tibble(sim = rep(1:15000, each = 5), u = runif(15000 * 5)) |>
+  arrange(sim, u) |>
+  reframe(
+    gap = paste0("D_", 1:6),
+    u_gap = diff(c(0, u, 1)),
+    .by = sim
+  ) |>
+  mutate(
+    e_wait = rexp(n(), rate = 1),
+    e_ratio = e_wait / sum(e_wait),
+    .by = sim
+  ) |>
+  summarize(
+    unif_gap_mean = mean(u_gap),
+    expo_ratio_mean = mean(e_ratio),
+    exact_mean = 1 / 6,
+    unif_gap_sd = sd(u_gap),
+    exact_sd = sqrt((1 * 5) / (6^2 * 7)),
+    .by = gap
+  )
+```
+
+###
+
+Every interior spacing $U_{(k)} - U_{(k-1)}$ and both boundary gaps $U_{(1)}$ and $1 - U_{(5)}$ share the exact same $\text{Beta}(1, 5)$ marginal with mean `0.167` (`0.165` to `0.170` simulated) and standard deviation `0.141`. Summing the first $j$ normalized Exponential gaps immediately recovers $U_{(j)} = D_1 + \dots + D_j \sim \text{Beta}(j, n - j + 1)$.
+
+### Exercise 9
+
+That spacing representation solves the sample range $R_n = U_{(n)} - U_{(1)} = D_2 + \dots + D_n$ with zero 2D calculus: summing `n - 1` of the `n + 1` exchangeable gaps yields $R_n \sim \text{Beta}(n - 1, 2)$. Replace the code in that chunk so that, with random seed `1` and `10,000` samples at each sample size `n` in `2, 5, 9, 19, 49`, it compares `sim_mean_range`, `exact_mean_range` (`(n - 1) / (n + 1)`), `sim_cover_80` ($P(R_n \ge 0.80)$), and `exact_cover_80` (`pbeta(0.80, n - 1, 2, lower.tail = FALSE)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-9
+#| echo: false
+learnr2::question(
+  "That spacing representation solves the sample range R_n = U_(n) - U_(1) = D_2 + ... + D_n with zero 2D calculus: summing n - 1 of the n + 1 exchangeable gaps yields R_n ~ Beta(n - 1, 2). Replace the code in that chunk so that, with random seed 1 and 10,000 samples at each sample size n in 2, 5, 9, 19, 49, it compares sim_mean_range, exact_mean_range ((n - 1) / (n + 1)), sim_cover_80 (P(R_n >= 0.80)), and exact_cover_80 (pbeta(0.80, n - 1, 2, lower.tail = FALSE)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-9-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(2L, 5L, 9L, 19L, 49L)) |>
+  mutate(
+    ranges = map(n, \(k) {
+      m <- matrix(runif(10000 * k), ncol = k)
+      do.call(pmax, as.data.frame(m)) - do.call(pmin, as.data.frame(m))
+    }),
+    sim_mean_range = map_dbl(ranges, mean),
+    exact_mean_range = (n - 1) / (n + 1),
+    sim_cover_80 = map_dbl(ranges, \(r) mean(r >= 0.80)),
+    exact_cover_80 = pbeta(0.80, shape1 = n - 1, shape2 = 2, lower.tail = FALSE)
+  ) |>
+  select(-ranges)
+```
+
+###
+
+Two random uniform points span only `0.333` of `[0, 1]` on average (`4.04%` chance of covering `80%`), while `n = 9` averages `0.801` (`56.8%` vs `56.4%` exact covering `80%`) and `n = 19` averages `0.900` (`91.3%` vs `91.7%`). Omitting the two end gaps $D_1$ and $D_{n+1}$ subtracts $2 / (n + 1)$ from full unit width `1`.
+
+### Exercise 10
+
+Because quantile functions $F^{-1}$ are monotonically nondecreasing, Universality of the Uniform gives $X_{(j)} \stackrel{d}{=} F^{-1}(U_{(j)})$ for *any* continuous distribution without generating or sorting `n` draws. Replace the code in that chunk so that, with random seed `1` across `10,000` samples of size `n = 9`, it compares brute-force `direct_mean` and `direct_sd` against single-draw `rbeta()` quantile-bridge estimates `beta_bridge_mean` and `beta_bridge_sd` for `"Normal median X_(5)"`, `"Normal max X_(9)"`, and `"Cauchy median X_(5)"`, alongside `"Cauchy sample mean"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-10
+#| echo: false
+learnr2::question(
+  "Because quantile functions F^-1 are monotonically nondecreasing, Universality of the Uniform gives X_(j) = F^-1(U_(j)) in distribution for any continuous variable without generating or sorting n draws. Replace the code in that chunk so that, with random seed 1 across 10,000 samples of size n = 9, it compares brute-force direct_mean and direct_sd against single-draw rbeta() quantile-bridge estimates beta_bridge_mean and beta_bridge_sd for \"Normal median X_(5)\", \"Normal max X_(9)\", and \"Cauchy median X_(5)\", alongside \"Cauchy sample mean\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-10-answer
+#| echo: true
+set.seed(1)
+tibble(
+  sim = rep(1:10000, each = 9),
+  z = rnorm(10000 * 9),
+  c_val = rcauchy(10000 * 9)
+) |>
+  summarize(
+    `Normal median X_(5)` = median(z),
+    `Normal max X_(9)` = max(z),
+    `Cauchy median X_(5)` = median(c_val),
+    `Cauchy sample mean` = mean(c_val),
+    .by = sim
+  ) |>
+  pivot_longer(-sim, names_to = "statistic", values_to = "val") |>
+  summarize(
+    direct_mean = mean(val),
+    direct_sd = sd(val),
+    .by = statistic
+  ) |>
+  mutate(
+    beta_bridge_mean = c(
+      mean(qnorm(rbeta(10000, 5, 5))),
+      mean(qnorm(rbeta(10000, 9, 1))),
+      mean(qcauchy(rbeta(10000, 5, 5))),
+      NA_real_
+    ),
+    beta_bridge_sd = c(
+      sd(qnorm(rbeta(10000, 5, 5))),
+      sd(qnorm(rbeta(10000, 9, 1))),
+      sd(qcauchy(rbeta(10000, 5, 5))),
+      NA_real_
+    )
+  )
+```
+
+###
+
+Plugging `rbeta(10000, 5, 5)` and `rbeta(10000, 9, 1)` into `qnorm()` and `qcauchy()` matches brute-force sorting on Normal median SD (`0.404` vs `0.404`) and Normal maximum mean (`1.49` vs `1.49`). While `"Cauchy sample mean"` explodes (`direct_sd` = `71.4`) because extreme tails ruin averaging, `"Cauchy median X_(5)"` stays tightly concentrated around `0` (`direct_sd` = `0.646`, `beta_bridge_sd` = `0.638`) because `Beta(5, 5)` keeps middle uniform ranks away from `0` and `1`.
+
+### Exercise 11
+
+Make a rough density plot of the odd Uniform order statistics $U_{(1)}, U_{(3)}, U_{(5)}, U_{(7)}, U_{(9)}$ for sample size `n = 9` before polishing it. Replace the code in that chunk so that, with random seed `1` and `15,000` simulated `Unif(0, 1)` samples of size `9`, it filters to odd ranks `j` in `1, 3, 5, 7, 9` and plots filled kernel densities colored by `order_stat` (`"U_(1)"` through `"U_(9)"`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-11
+#| echo: false
+learnr2::question(
+  "Make a rough density plot of the odd Uniform order statistics U_(1), U_(3), U_(5), U_(7), U_(9) for sample size n = 9 before polishing it. Replace the code in that chunk so that, with random seed 1 and 15,000 simulated Unif(0, 1) samples of size 9, it filters to odd ranks j in 1, 3, 5, 7, 9 and plots filled kernel densities colored by order_stat (\"U_(1)\" through \"U_(9)\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-11-answer
+#| echo: true
+#| fig-alt: "Overlaid kernel density curves across 0 to 1 for odd Uniform order statistics U_(1), U_(3), U_(5), U_(7), and U_(9) from 15,000 samples of size n = 9. Five colored density mounds march evenly across the unit interval around 0.1, 0.3, 0.5, 0.7, and 0.9, with U_(1) and U_(9) tallest and narrowest near 0 and 1 and U_(5) widest and symmetric at 0.5."
+set.seed(1)
+tibble(sim = rep(1:15000, each = 9), u = runif(15000 * 9)) |>
+  arrange(sim, u) |>
+  mutate(j = rep(1:9, 15000)) |>
+  filter(j %in% c(1L, 3L, 5L, 7L, 9L)) |>
+  mutate(order_stat = paste0("U_(", j, ")")) |>
+  ggplot(aes(x = u, color = order_stat, fill = order_stat)) +
+  geom_density(alpha = 0.2)
+```
+
+###
+
+Notice how the five curves march evenly across $(0, 1)$ around means `0.10`, `0.30`, `0.50`, `0.70`, and `0.90`, with mirror symmetry between $U_{(j)}$ and $U_{(10-j)}$. Look closely right at `0` and `1`: unbounded kernel smoothing rounds `U_(1)` and `U_(9)` downward near ~`5.5` even though `dbeta(0, 1, 9)` and `dbeta(1, 9, 1)` climb all the way to `9.0`.
+
+### Exercise 12
+
+Polish that order-statistics density plot into a publication-ready graphic. Add `bounds = c(0, 1)` and `adjust = 0.9` to `geom_density()` so boundary densities reflect accurately at `0` and `1`, overlay exact dashed `dbeta(u, j, 10 - j)` curves, format the x-axis as percentages, place the legend at the top, drop the vertical density axis, ticks, and label completely, apply `theme_minimal()`, and add a title, a subtitle citing the `10%`–`90%` means and standard deviations (`15.1%` at median `U(5)` vs `9.0%` at `U(1)` and `U(9)`), human-readable labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: beta-gamma-and-order-statistics-12
+#| echo: false
+learnr2::question(
+  "Polish that order-statistics density plot into a publication-ready graphic. Add bounds = c(0, 1) and adjust = 0.9 to geom_density() so boundary densities reflect accurately at 0 and 1, overlay exact dashed dbeta(u, j, 10 - j) curves, format the x-axis as percentages, place the legend at the top, drop the vertical density axis, ticks, and label completely, apply theme_minimal(), and add a title, a subtitle citing the 10%-90% means and standard deviations (15.1% at median U(5) vs 9.0% at U(1) and U(9)), human-readable labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: beta-gamma-and-order-statistics-12-answer
+#| echo: true
+#| fig-alt: "Polished density chart across 0% to 100% for odd Uniform order statistics U(1), U(3), U(5), U(7), and U(9) in samples of size n = 9 with no vertical axis ticks, overlaid with dashed exact Beta(j, 10 - j) curves. Boundary-corrected empirical densities hug all five dashed Beta PDFs, climbing steeply against 0% for U(1) and 100% for U(9) (means 10% and 90%, SD 9.0%) and forming a wide symmetric bell around 50% for median U(5) (SD 15.1%)."
+set.seed(1)
+tibble(sim = rep(1:15000, each = 9), u = runif(15000 * 9)) |>
+  arrange(sim, u) |>
+  mutate(j = rep(1:9, 15000)) |>
+  filter(j %in% c(1L, 3L, 5L, 7L, 9L)) |>
+  mutate(rank_label = paste0("U(", j, ") ~ Beta(", j, ", ", 10 - j, ")")) |>
+  ggplot(aes(x = u, color = rank_label, fill = rank_label)) +
+  geom_density(bounds = c(0, 1), adjust = 0.9, alpha = 0.18, linewidth = 0.7) +
+  geom_line(
+    data = expand_grid(j = c(1L, 3L, 5L, 7L, 9L), u = seq(0.002, 0.998, length.out = 300)) |>
+      mutate(
+        rank_label = paste0("U(", j, ") ~ Beta(", j, ", ", 10 - j, ")"),
+        pdf = dbeta(u, j, 10 - j)
+      ),
+    mapping = aes(x = u, y = pdf, group = rank_label),
+    inherit.aes = FALSE,
+    linetype = "dashed",
+    linewidth = 0.75,
+    color = "gray20"
+  ) +
+  scale_x_continuous(labels = label_percent()) +
+  theme_minimal() +
+  theme(
+    legend.position = "top",
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  ) +
+  labs(
+    title = "Odd Uniform Order Statistics in Samples of Size n = 9",
+    subtitle = "Means sit evenly at 10%, 30%, 50%, 70%, and 90%, with spread widest at median U(5) (SD 15.1% vs 9.0% at extremes)",
+    x = "Sorted Sample Position on (0, 1)",
+    y = NULL,
+    color = "Order Statistic",
+    fill = "Order Statistic",
+    caption = "Source: 15,000 simulated Unif(0, 1) samples of size n = 9 (seed = 1) vs exact Beta PDFs (dashed)"
+  )
+```
+
+###
+
+With `bounds = c(0, 1)` enabled, `U(1) ~ Beta(1, 9)` and `U(9) ~ Beta(9, 1)` rise right along the dashed analytical curves to `9.0` at the boundaries (`SD` = `9.0%`), while interior ranks transition smoothly into the symmetric `Beta(5, 5)` bell at the median (`SD` = `15.1%`).
+
+## Summary
+
+This tutorial covered Chapter 8: Transformations from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how one-dimensional and multivariable Jacobian stretching factors transform probability densities, how Box-Muller polar coordinates and convolution integrals build Normal and Gamma distributions, and how the Beta-Gamma bank-post-office algebra connects waiting times to Uniform order statistics.
+
+For the original two-line polar derivation of exact Normal variates, see G. E. P. Box and Mervin E. Muller's 1958 note [*A Note on the Generation of Random Normal Deviates*](https://doi.org/10.1214/aoms/1177706645) in *The Annals of Mathematical Statistics*, alongside the **stats** reference pages for [Gamma](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/GammaDist.html) and [Beta](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Beta.html) distributions.
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/transformations/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto analysis verifies `1D` and `2D` Jacobians, Box-Muller Normal generation, Uniform and Gamma convolutions, bank-post-office independence (`cor(T, W) = 0.00149`), and `Beta(j, n - j + 1)` order statistics.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/transformations/`.
+
+###
+
+Chapter 9 ("Conditional Expectation") builds on joint densities and transformations to treat conditional expectations $E(Y \mid X)$ as random variables governed by Adam's law (iterated expectation) and Eve's law (total variance).
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "transformations")
+```

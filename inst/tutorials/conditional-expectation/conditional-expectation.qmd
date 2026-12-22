@@ -1,0 +1,1281 @@
+---
+title: "Conditional Expectation"
+subtitle: "Conditional expectation as a random variable, minimum-MSE prediction, Adam's Law, coin-pattern waiting times, and Eve's Law."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 9
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 9: Conditional Expectation from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how conditional expectation acts as a random variable that minimizes mean squared prediction error, how Adam's Law and first-step conditioning solve random sums and coin-pattern waiting times, and how Eve's Law decomposes total variance across multi-group models, compound claims, and Beta-Binomial shrinkage.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `conditional-expectation`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Conditional Expectation"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer -> **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named conditional-expectation. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Conditional Expectation\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Conditioning on a specific value $X = x$ produces an ordinary number $g(x) = E(Y \mid X = x)$, whereas leaving $X$ unobserved turns that rule into a *random variable* $g(X) = E(Y \mid X)$ whose randomness comes solely from $X$.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Loading **tidyverse** and **scales** attaches **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[purrr](https://purrr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for transforming conditional tables, iterating multi-stage simulations, and formatting probability axes alongside base R's **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** and **[datasets](https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/00Index.html)** packages.
+
+## Conditional expectation, optimal prediction, and Adam's Law
+
+For each realized value $X = x$, $g(x) = E(Y \mid X = x)$ averages $Y$ using its conditional distribution given $X = x$. Plugging the random variable $X$ back into $g$ creates the random variable $E(Y \mid X) = g(X)$, which achieves the lowest possible mean squared prediction error among all functions of $X$ and satisfies Adam's Law, $E(E(Y \mid X)) = E(Y)$.
+
+### Exercise 1
+
+Consider a server workload tier $X \in \{1, 2, 3\}$ and repair latency $Y \in \{0, 2, 6\}$ minutes with joint probabilities `(0.18, 0.09, 0.03)` at `x = 1`, `(0.12, 0.20, 0.08)` at `x = 2`, and `(0.03, 0.09, 0.18)` at `x = 3` across `y = 0, 2, 6`. Add a chunk to `analysis.qmd` that constructs this `9`-row joint table (`x`, `y`, `joint_prob`) and summarizes for each `x` its marginal probability `prob_x`, conditional expectation `cond_mean_y`, and `weighted_term` (`prob_x * cond_mean_y`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-1
+#| echo: false
+learnr2::question(
+  "Consider a server workload tier X in {1, 2, 3} and repair latency Y in {0, 2, 6} minutes with joint probabilities (0.18, 0.09, 0.03) at x = 1, (0.12, 0.20, 0.08) at x = 2, and (0.03, 0.09, 0.18) at x = 3 across y = 0, 2, 6. Add a chunk to analysis.qmd that constructs this 9-row joint table (x, y, joint_prob) and summarizes for each x its marginal probability prob_x, conditional expectation cond_mean_y, and weighted_term (prob_x * cond_mean_y). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-1-answer
+#| echo: true
+tribble(
+  ~x, ~y, ~joint_prob,
+  1L, 0, 0.18,
+  1L, 2, 0.09,
+  1L, 6, 0.03,
+  2L, 0, 0.12,
+  2L, 2, 0.20,
+  2L, 6, 0.08,
+  3L, 0, 0.03,
+  3L, 2, 0.09,
+  3L, 6, 0.18
+) |>
+  group_by(x) |>
+  summarize(
+    prob_x = sum(joint_prob),
+    cond_mean_y = sum(y * joint_prob) / prob_x,
+    weighted_term = prob_x * cond_mean_y,
+    .groups = "drop"
+  )
+```
+
+###
+
+Here $E(Y \mid X)$ is a discrete random variable taking values `1.2`, `2.2`, and `4.2` with probabilities `0.3`, `0.4`, and `0.3` (the marginal PMF of $X$). Notice $Y$ no longer appears as a free variable once $Y$ has been integrated out within each slice of $X$.
+
+### Exercise 2
+
+Using that same `9`-row joint distribution, check Adam's Law and the orthogonality of the prediction residual $Y - E(Y \mid X)$. Replace the code in that chunk to attach each row's slice mean `g_x` and residual `resid` (`y - g_x`), then summarize `direct_mean_y`, `adams_law_mean` ($\sum g(x) P(X = x)$), `mean_resid`, `cov_resid_x` ($E[(Y - g(X)) X]$), and `cov_resid_x2` ($E[(Y - g(X)) X^2]$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-2
+#| echo: false
+learnr2::question(
+  "Using that same 9-row joint distribution, check Adam's Law and the orthogonality of the prediction residual Y - E(Y | X). Replace the code in that chunk to attach each row's slice mean g_x and residual resid (y - g_x), then summarize direct_mean_y, adams_law_mean, mean_resid, cov_resid_x, and cov_resid_x2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-2-answer
+#| echo: true
+tribble(
+  ~x, ~y, ~joint_prob,
+  1L, 0, 0.18,
+  1L, 2, 0.09,
+  1L, 6, 0.03,
+  2L, 0, 0.12,
+  2L, 2, 0.20,
+  2L, 6, 0.08,
+  3L, 0, 0.03,
+  3L, 2, 0.09,
+  3L, 6, 0.18
+) |>
+  group_by(x) |>
+  mutate(g_x = sum(y * joint_prob) / sum(joint_prob)) |>
+  ungroup() |>
+  mutate(resid = y - g_x) |>
+  summarize(
+    direct_mean_y = sum(y * joint_prob),
+    adams_law_mean = sum(g_x * joint_prob),
+    mean_resid = sum(resid * joint_prob),
+    cov_resid_x = sum(resid * x * joint_prob),
+    cov_resid_x2 = sum(resid * x^2 * joint_prob)
+  )
+```
+
+###
+
+Both `direct_mean_y` and `adams_law_mean` equal `2.5` (`0.36 + 0.88 + 1.26`), while `mean_resid`, `cov_resid_x`, and `cov_resid_x2` all vanish to floating-point zero (`~10^-16`). Taking out what is known gives $E[(Y - E(Y \mid X)) h(X) \mid X] = h(X)(E(Y \mid X) - E(Y \mid X)) = 0$, making the residual uncorrelated with *every* function $h(X)$.
+
+### Exercise 3
+
+Because $Y - E(Y \mid X)$ is orthogonal to any $E(Y \mid X) - h(X)$, the Pythagorean identity $E[(Y - h(X))^2] = E[(Y - E(Y \mid X))^2] + E[(E(Y \mid X) - h(X))^2]$ guarantees that $E(Y \mid X)$ minimizes mean squared prediction error. Replace the code in that chunk so that with random seed `1`, it draws `20,000` points with $X \sim \text{Uniform}(-2, 2)$ and $Y = 1 + X + X^2 + \varepsilon$ ($\varepsilon \sim \mathcal{N}(0, 1)$) and compares `sim_mse`, `exact_mse`, and `excess_over_optimal` for `"Constant E(Y)"` (`7/3`), `"Best Linear (7/3 + X)"`, `"Shifted Curve (+0.5)"` (`1.5 + X + X^2`), and `"Exact E(Y | X)"` (`1 + X + X^2`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it draws 20,000 points with X ~ Uniform(-2, 2) and Y = 1 + X + X^2 + epsilon (epsilon ~ Normal(0, 1)) and compares sim_mse, exact_mse, and excess_over_optimal for \"Constant E(Y)\" (7/3), \"Best Linear (7/3 + X)\", \"Shifted Curve (+0.5)\" (1.5 + X + X^2), and \"Exact E(Y | X)\" (1 + X + X^2). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-3-answer
+#| echo: true
+set.seed(1)
+tibble(
+  x = runif(20000, min = -2, max = 2),
+  y = 1 + x + x^2 + rnorm(20000, mean = 0, sd = 1)
+) |>
+  summarize(
+    `Constant E(Y)` = mean((y - 7 / 3)^2),
+    `Best Linear (7/3 + X)` = mean((y - (7 / 3 + x))^2),
+    `Shifted Curve (+0.5)` = mean((y - (1.5 + x + x^2))^2),
+    `Exact E(Y | X)` = mean((y - (1 + x + x^2))^2)
+  ) |>
+  pivot_longer(everything(), names_to = "predictor", values_to = "sim_mse") |>
+  mutate(
+    exact_mse = c(169 / 45, 109 / 45, 1.25, 1.00),
+    excess_over_optimal = exact_mse - 1.00
+  )
+```
+
+###
+
+The constant predictor `7/3` incurs MSE `3.76` (`3.79` simulated) and the best straight line `7/3 + X` still suffers `2.42` because it misses the `X^2` curvature ($\text{Var}(X^2) = 64/45 \approx 1.42$). Only `Exact E(Y | X)` hits the irreducible noise floor `1.00` (`0.998` simulated), while shifting it by `0.5` adds exactly $0.5^2 = 0.25$ to MSE (`1.25`).
+
+### Exercise 4
+
+When $(X, Y)$ is Bivariate Normal with correlation $\rho$, the conditional expectation $E(Y \mid X) = \mu_Y + \rho \frac{\sigma_Y}{\sigma_X}(X - \mu_X)$ is linear and produces *regression toward the mean*. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` students with `exam_1` and `exam_2` both $\mathcal{N}(70, 10^2)$ at correlation `0.6` (`exam_2 = 70 + 10 * (0.6 * z1 + 0.8 * z2)`), and summarizes for top scorers (`exam_1 >= 85`) their count `top_tier_n`, `top_mean_exam1`, `top_mean_exam2`, and `top_exact_pred` alongside overall `mse_naive` (predicting `exam_1`) and `mse_cond_exp` (predicting `70 + 0.6 * (exam_1 - 70)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it simulates 20,000 students with exam_1 and exam_2 both Normal(70, 10^2) at correlation 0.6 (exam_2 = 70 + 10 * (0.6 * z1 + 0.8 * z2)), and summarizes for top scorers (exam_1 >= 85) their count top_tier_n, top_mean_exam1, top_mean_exam2, and top_exact_pred alongside overall mse_naive (predicting exam_1) and mse_cond_exp (predicting 70 + 0.6 * (exam_1 - 70)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-4-answer
+#| echo: true
+set.seed(1)
+tibble(
+  z1 = rnorm(20000),
+  z2 = rnorm(20000),
+  exam_1 = 70 + 10 * z1,
+  exam_2 = 70 + 10 * (0.6 * z1 + 0.8 * z2)
+) |>
+  mutate(
+    cond_mean_pred = 70 + 0.6 * (exam_1 - 70),
+    naive_same_score = exam_1
+  ) |>
+  summarize(
+    top_tier_n = sum(exam_1 >= 85),
+    top_mean_exam1 = mean(exam_1[exam_1 >= 85]),
+    top_mean_exam2 = mean(exam_2[exam_1 >= 85]),
+    top_exact_pred = mean(cond_mean_pred[exam_1 >= 85]),
+    mse_naive = mean((exam_2 - naive_same_score)^2),
+    mse_cond_exp = mean((exam_2 - cond_mean_pred)^2)
+  )
+```
+
+###
+
+The `1,345` students scoring `85+` on Exam 1 average `89.4` at first (`1.94` SDs above `70`) yet drop to `81.5` on Exam 2, matching the conditional expectation `81.7` (`0.6 * 1.94 = 1.16` SDs above `70`). Predicting `exam_1` verbatim ignores regression toward the mean and inflates overall MSE from $(1 - 0.6^2) \times 100 = 64.0$ (`64.4` simulated) to $2(1 - 0.6) \times 100 = 80.0$ (`80.9` simulated).
+
+### Exercise 5
+
+Adam's Law shines in multi-stage experiments where marginal densities become messy but each conditional step is elementary. Suppose a stick of length `1` is broken uniformly at $X_1 \sim \text{Uniform}(0, 1)$, then the kept piece is broken uniformly at $X_2 \mid X_1 \sim \text{Uniform}(0, X_1)$, and so on for `5` stages. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` five-stage stick breaks via `accumulate()` and compares `sim_mean`, `exact_mean` ($0.5^{\text{stage}}$), and `abs_error` across `stage = 1` through `5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-5
+#| echo: false
+learnr2::question(
+  "Suppose a stick of length 1 is broken uniformly at X_1 ~ Uniform(0, 1), then the kept piece is broken uniformly at X_2 | X_1 ~ Uniform(0, X_1), and so on for 5 stages. Replace the code in that chunk so that with random seed 1, it simulates 20,000 five-stage stick breaks via accumulate() and compares sim_mean, exact_mean (0.5^stage), and abs_error across stage = 1 through 5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-5-answer
+#| echo: true
+set.seed(1)
+tibble(
+  stage = 1:5,
+  pieces = accumulate(1:5, ~ .x * runif(20000), .init = rep(1, 20000))[-1]
+) |>
+  mutate(
+    sim_mean = map_dbl(pieces, mean),
+    exact_mean = 0.5^stage,
+    abs_error = abs(sim_mean - exact_mean)
+  ) |>
+  select(-pieces)
+```
+
+###
+
+Because $E(X_k \mid X_{k-1}) = X_{k-1} / 2$, iterating Adam's Law halves the mean at every break (`0.500`, `0.250`, `0.125`, `0.0625`, `0.0312`) without integrating log-polynomial marginal densities. Every simulated mean across `20,000` sticks lands within `0.0006` of $0.5^k$.
+
+### Exercise 6
+
+Apply Adam's Law to a *random sum* $S_N = X_1 + \dots + X_N$, where $N$ is an independent count of terms and each $X_i$ has mean $E(X)$. Conditioning on $N = n$ gives $E(S_N \mid N = n) = n E(X)$, so $E(S_N \mid N) = N E(X)$ and $E(S_N) = E(N) E(X)$ (Wald's identity). Replace the code in that chunk so that with random seed `1`, it simulates `20,000` hours at Poisson order rates `lambda` in `5, 10, 20`, where each order spends an independent $\text{Gamma}(\text{shape} = 3, \text{rate} = 0.05)$ basket (mean \$60), and compares `sim_mean_total`, `exact_mean_total` (`lambda * 60`), and `rel_error_pct`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it simulates 20,000 hours at Poisson order rates lambda in 5, 10, 20, where each order spends an independent Gamma(shape = 3, rate = 0.05) basket (mean $60), and compares sim_mean_total, exact_mean_total (lambda * 60), and rel_error_pct. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-6-answer
+#| echo: true
+set.seed(1)
+tibble(lambda = c(5, 10, 20)) |>
+  mutate(
+    sim_mean_total = map_dbl(
+      lambda,
+      ~ {
+        n_orders <- rpois(20000, lambda = .x)
+        mean(rgamma(20000, shape = 3 * n_orders, rate = 0.05))
+      }
+    ),
+    exact_mean_total = lambda * 60,
+    rel_error_pct = (sim_mean_total / exact_mean_total - 1) * 100
+  )
+```
+
+###
+
+Across `lambda = 5, 10, 20`, hourly revenue averages \$301, \$597, and \$1,200—all within `0.5%` of $E(N) E(X)$ (\$300, \$600, and \$1,200). Note how summing $n$ independent $\text{Gamma}(3, 0.05)$ baskets yields $\text{Gamma}(3n, 0.05)$ (`0` when `n = 0`), letting `rgamma()` vectorize the random sum cleanly.
+
+### Exercise 7
+
+Test a random sum where the number of terms $N$ is a *Geometric waiting count* rather than a Poisson arrival count. Suppose a continuous-integration build runs independent test cycles taking $\text{Exponential}(\text{rate} = 0.5)$ minutes each (mean `2` minutes) until the first cycle that passes with probability `pass_prob`. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` builds at `pass_prob` in `0.10, 0.25, 0.50` (`N = rgeom(20000, pass_prob) + 1L`) and compares `sim_mean_cycles`, `sim_mean_minutes`, and `exact_mean_minutes` (`(1 / pass_prob) * 2`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-7
+#| echo: false
+learnr2::question(
+  "Suppose a continuous-integration build runs independent test cycles taking Exponential(rate = 0.5) minutes each (mean 2 minutes) until the first cycle that passes with probability pass_prob. Replace the code in that chunk so that with random seed 1, it simulates 20,000 builds at pass_prob in 0.10, 0.25, 0.50 (N = rgeom(20000, pass_prob) + 1L) and compares sim_mean_cycles, sim_mean_minutes, and exact_mean_minutes ((1 / pass_prob) * 2). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-7-answer
+#| echo: true
+set.seed(1)
+tibble(pass_prob = c(0.10, 0.25, 0.50)) |>
+  mutate(
+    sim_cycles = map(pass_prob, ~ rgeom(20000, prob = .x) + 1L),
+    sim_mean_cycles = map_dbl(sim_cycles, mean),
+    sim_mean_minutes = map_dbl(sim_cycles, ~ mean(rgamma(20000, shape = .x, rate = 0.5))),
+    exact_mean_minutes = (1 / pass_prob) * 2
+  ) |>
+  select(-sim_cycles)
+```
+
+###
+
+Remember `rgeom()` counts failures *before* the first pass, so adding `1L` gives $E(N) = 1 / p$ (`10.0`, `3.98`, and `1.99` cycles) and total build time $E(S_N) = 2 / p$ (`20.0`, `7.99`, and `3.98` minutes vs `20`, `8`, and `4`). In fact, a Geometric sum of independent $\text{Exponential}(\lambda)$ durations is itself $\text{Exponential}(\lambda p)$.
+
+### Exercise 8
+
+When sequential trials have memory—such as waiting for $k$ consecutive heads on a fair coin—*first-step conditioning* sets up a recursion for $E(T_k)$. After reaching $k - 1$ heads in $T_{k-1}$ flips, the next flip either lands heads (`prob 0.5`, total $T_{k-1} + 1$) or tails (`prob 0.5`, resetting to $T_{k-1} + 1 + E(T_k)$), giving $E(T_k) = 2 E(T_{k-1}) + 2 = 2^{k+1} - 2$. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` fair-coin runs for each `run_length` in `1:4` and compares `sim_mean_flips`, `exact_mean_flips`, and `diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it simulates 20,000 fair-coin runs for each consecutive-heads run_length in 1:4 and compares sim_mean_flips, exact_mean_flips (2^(run_length + 1) - 2), and diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-8-answer
+#| echo: true
+set.seed(1)
+sim_heads_run <- function(k, n_sims = 20000) {
+  run <- integer(n_sims)
+  flips <- integer(n_sims)
+  active <- rep(TRUE, n_sims)
+  while (any(active)) {
+    flips[active] <- flips[active] + 1L
+    heads <- rbinom(sum(active), size = 1, prob = 0.5) == 1L
+    run[active] <- ifelse(heads, run[active] + 1L, 0L)
+    active[active] <- run[active] < k
+  }
+  flips
+}
+
+tibble(run_length = 1:4) |>
+  mutate(
+    sim_mean_flips = map_dbl(run_length, ~ mean(sim_heads_run(.x))),
+    exact_mean_flips = 2^(run_length + 1) - 2,
+    diff = sim_mean_flips - exact_mean_flips
+  )
+```
+
+###
+
+Each extra required head more than doubles the expected wait: `2`, `6`, `14`, and `30` flips (`2.01`, `5.99`, `13.9`, and `30.1` simulated) because a tail on the $k$-th flip wipes out all $k - 1$ accumulated heads at once.
+
+### Exercise 9
+
+Now compare two-flip patterns on a fair coin: why does `HH` take `6` flips on average while `HT` takes only `4`? Conditioning on the first steps shows `HH` solves $\mu_{HH} = \frac{1}{2}(1 + \mu_{HH}) + \frac{1}{4}(2) + \frac{1}{4}(2 + \mu_{HH}) \implies \mu_{HH} = 6$, whereas `HT` simply waits `2` flips on average for the first `H` plus `2` more flips for the next `T` ($\mu_{HT} = 4$). Replace the code in that chunk so that with random seed `1`, it simulates `20,000` fair-coin sequences for all four two-flip patterns (`"HH"`, `"HT"`, `"TH"`, `"TT"`) and prints `exact_mean`, `sim_mean`, `sim_sd`, and `prob_by_4` (the share finishing in `4` or fewer flips). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it simulates 20,000 fair-coin sequences for all four two-flip patterns (\"HH\", \"HT\", \"TH\", \"TT\") and prints exact_mean, sim_mean, sim_sd, and prob_by_4 (the share finishing in 4 or fewer flips). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-9-answer
+#| echo: true
+set.seed(1)
+sim_pair_wait <- function(b1, b2, n_sims = 20000) {
+  prev <- rbinom(n_sims, size = 1, prob = 0.5)
+  flips <- rep(1L, n_sims)
+  active <- rep(TRUE, n_sims)
+  while (any(active)) {
+    flips[active] <- flips[active] + 1L
+    curr <- rbinom(sum(active), size = 1, prob = 0.5)
+    done <- (prev[active] == b1) & (curr == b2)
+    prev[active] <- curr
+    active[active] <- !done
+  }
+  flips
+}
+
+tibble(
+  pattern = c("HH", "HT", "TH", "TT"),
+  b1 = c(1L, 1L, 0L, 0L),
+  b2 = c(1L, 0L, 1L, 0L),
+  exact_mean = c(6, 4, 4, 6)
+) |>
+  mutate(
+    waits = map2(b1, b2, sim_pair_wait),
+    sim_mean = map_dbl(waits, mean),
+    sim_sd = map_dbl(waits, sd),
+    prob_by_4 = map_dbl(waits, ~ mean(.x <= 4))
+  ) |>
+  select(pattern, exact_mean, sim_mean, sim_sd, prob_by_4)
+```
+
+###
+
+Self-overlapping patterns `HH` and `TT` average `6.02` flips with SD `4.71`–`4.76` and only a `50.3%` chance of finishing by flip `4`, while non-overlapping `HT` and `TH` average `4.02` and `3.98` flips with SD `~2.0` and finish by flip `4` `68.4%`–`69.3%` of the time. Once you have seen an `H`, another `H` *preserves* progress toward `HT` (`HH` still ends in `H`), whereas a `T` after `H` destroys all progress toward `HH`.
+
+### Exercise 10
+
+Extend that first-step algebra to a biased coin with heads probability $p \in (0, 1)$, where $E(T_{HH}) = \frac{1 + p}{p^2}$ and $E(T_{HT}) = \frac{1}{p} + \frac{1}{1 - p} = \frac{1}{p(1 - p)}$. Replace the code in that chunk to evaluate `mean_hh`, `mean_ht`, and `hh_minus_ht` across `p` in `0.20, 0.40, 0.50, 0.60, (sqrt(5) - 1) / 2, 0.75`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-10
+#| echo: false
+learnr2::question(
+  "Extend that first-step algebra to a biased coin with heads probability p in (0, 1), where E(T_HH) = (1 + p) / p^2 and E(T_HT) = 1 / (p * (1 - p)). Replace the code in that chunk to evaluate mean_hh, mean_ht, and hh_minus_ht across p in 0.20, 0.40, 0.50, 0.60, (sqrt(5) - 1) / 2, 0.75. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-10-answer
+#| echo: true
+tibble(p = c(0.20, 0.40, 0.50, 0.60, (sqrt(5) - 1) / 2, 0.75)) |>
+  mutate(
+    mean_hh = (1 + p) / p^2,
+    mean_ht = 1 / (p * (1 - p)),
+    hh_minus_ht = mean_hh - mean_ht
+  )
+```
+
+###
+
+Setting $(1 + p) / p^2 = 1 / (p(1 - p))$ reduces to $1 - p^2 = p$, whose root is the golden ratio conjugate $p = (\sqrt{5} - 1) / 2 \approx 0.618$ where both patterns tie at `4.24` flips. Above `p = 0.618` (such as `p = 0.75`, where `HH` takes `3.11` flips versus `5.33` for `HT`), tails become scarce enough that waiting for the closing `T` in `HT` takes longer than landing two heads in a row.
+
+### Exercise 11
+
+Build a rough plot comparing the full waiting-time distributions of `HH` and `HT` on a fair coin before polishing the figure. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` waiting times each for `HH` and `HT` via `sim_pair_wait()`, computes empirical probabilities across `flips = 2` through `20`, and plots side-by-side dodged bars colored by `Pattern`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-11
+#| echo: false
+learnr2::question(
+  "Build a rough plot comparing the full waiting-time distributions of HH and HT on a fair coin before polishing the figure. Replace the code in that chunk so that with random seed 1, it simulates 20,000 waiting times each for HH and HT via sim_pair_wait(), computes empirical probabilities across flips = 2 through 20, and plots side-by-side dodged bars colored by Pattern. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-11-answer
+#| echo: true
+#| fig-alt: "Side-by-side bar chart of empirical waiting-time probabilities across flips 2 through 20 for fair-coin patterns HH and HT across 20,000 simulations. Both patterns start near 0.25 at 2 flips, then HT stays near 0.25 at 3 flips and 0.18 at 4 flips before decaying near zero by flip 12, whereas HH drops to 0.13 at 3 flips and stretches out in a long right tail through flip 20."
+set.seed(1)
+sim_pair_wait <- function(b1, b2, n_sims = 20000) {
+  prev <- rbinom(n_sims, size = 1, prob = 0.5)
+  flips <- rep(1L, n_sims)
+  active <- rep(TRUE, n_sims)
+  while (any(active)) {
+    flips[active] <- flips[active] + 1L
+    curr <- rbinom(sum(active), size = 1, prob = 0.5)
+    done <- (prev[active] == b1) & (curr == b2)
+    prev[active] <- curr
+    active[active] <- !done
+  }
+  flips
+}
+
+tibble(
+  HH = sim_pair_wait(1L, 1L, 20000),
+  HT = sim_pair_wait(1L, 0L, 20000)
+) |>
+  pivot_longer(everything(), names_to = "Pattern", values_to = "flips") |>
+  count(Pattern, flips) |>
+  group_by(Pattern) |>
+  mutate(prob = n / sum(n)) |>
+  ungroup() |>
+  filter(flips <= 20) |>
+  ggplot(aes(x = flips, y = prob, fill = Pattern)) +
+  geom_col(position = "dodge")
+```
+
+###
+
+Look right at `flips = 2` and `flips = 3`: both patterns tie at `1/4` (`0.245` and `0.250`) on flip `2`, yet on flip `3` `HT` stays at `2/8 = 0.250` (`HHT` and `THT`, `0.251` simulated) while `HH` drops in half to `1/8 = 0.125` (`THH` only, `0.126` simulated, since `HHH` already stopped on flip `2`). That missing mass shifts into a heavy right tail where `21.7%` of `HH` runs exceed `8` flips versus just `3.6%` for `HT`.
+
+### Exercise 12
+
+Polish that `HH` versus `HT` waiting-time comparison into a publication-ready chart. Keep random seed `1` with `20,000` simulated sequences per pattern over `flips = 2` through `20`, add vertical dashed lines at the exact means `4` (`HT`) and `6` (`HH`), format the y-axis as percentages, apply `theme_minimal()`, and include a descriptive title, a subtitle citing the `4.02` vs `6.02` simulated means and the `25.1%` vs `12.6%` split at flip `3`, clear axis and legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-12
+#| echo: false
+learnr2::question(
+  "Polish that HH versus HT waiting-time comparison into a publication-ready chart. Keep random seed 1 with 20,000 simulated sequences per pattern over flips = 2 through 20, add vertical dashed lines at the exact means 4 (HT) and 6 (HH), format the y-axis as percentages, apply theme_minimal(), and include a descriptive title, a subtitle citing the 4.02 vs 6.02 simulated means and the 25.1% vs 12.6% split at flip 3, clear axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-12-answer
+#| echo: true
+#| fig-alt: "Dodged bar chart of completion probability (0% to 25%) by coin flip count from 2 to 20 comparing fair-coin patterns HH and HT across 20,000 simulations, with dashed vertical lines at 4 flips (HT mean) and 6 flips (HH mean). Both patterns start near 25% on flip 2, HT holds at 25.1% on flip 3 and falls rapidly past flip 8, while HH drops to 12.6% on flip 3 and carries a long right tail pulling its mean to 6.02 flips."
+set.seed(1)
+sim_pair_wait <- function(b1, b2, n_sims = 20000) {
+  prev <- rbinom(n_sims, size = 1, prob = 0.5)
+  flips <- rep(1L, n_sims)
+  active <- rep(TRUE, n_sims)
+  while (any(active)) {
+    flips[active] <- flips[active] + 1L
+    curr <- rbinom(sum(active), size = 1, prob = 0.5)
+    done <- (prev[active] == b1) & (curr == b2)
+    prev[active] <- curr
+    active[active] <- !done
+  }
+  flips
+}
+
+tibble(
+  `HH (Mean = 6 Flips)` = sim_pair_wait(1L, 1L, 20000),
+  `HT (Mean = 4 Flips)` = sim_pair_wait(1L, 0L, 20000)
+) |>
+  pivot_longer(everything(), names_to = "Pattern", values_to = "flips") |>
+  count(Pattern, flips) |>
+  group_by(Pattern) |>
+  mutate(prob = n / sum(n)) |>
+  ungroup() |>
+  filter(flips <= 20) |>
+  ggplot(aes(x = flips, y = prob, fill = Pattern)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.72) +
+  geom_vline(xintercept = c(4, 6), linetype = "dashed", color = c("#c53030", "#2b6cb0"), linewidth = 0.8) +
+  scale_x_continuous(breaks = seq(2, 20, by = 2)) +
+  scale_y_continuous(labels = label_percent()) +
+  scale_fill_manual(
+    values = c("HH (Mean = 6 Flips)" = "#2b6cb0", "HT (Mean = 4 Flips)" = "#c53030")
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Waiting-Time Distributions for Fair-Coin Patterns HH and HT",
+    subtitle = "HT averages 4.02 flips vs 6.02 for HH, holding 25.1% vs 12.6% at flip 3 with far fewer long runs",
+    x = "Number of Coin Flips Until First Occurrence",
+    y = "Share of Simulated Runs",
+    fill = NULL,
+    caption = "Source: 20,000 simulated fair-coin sequences per pattern (seed = 1)"
+  )
+```
+
+###
+
+Every two-flip outcome on flip `2` is equally likely (`25%` each), yet sequential resets give `HH` (`P(T = n) = F_{n-1} / 2^n`, governed by Fibonacci numbers) more than twice the standard deviation of `HT` (`P(T = n) = (n - 1) / 2^n`, `4.71` vs `2.03` flips).
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze conditional expectation and coin pattern waiting times
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: conditional-expectation-optimal-prediction-and-adams-law-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze conditional expectation and coin pattern waiting times In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c41e12 (HEAD -> main, origin/main) Analyze conditional expectation and coin pattern waiting times
+4d08a73 Initial commit
+```
+
+###
+
+Treating $E(Y \mid X)$ as a random variable unifies optimal MSE prediction, two-stage expectations, and first-step waiting-time recursions, setting up the companion decomposition for variance.
+
+## Eve's Law and Beta-Binomial hierarchical shrinkage
+
+Just as $E(Y \mid X)$ is a random variable, the conditional variance $\text{Var}(Y \mid X) = E[(Y - E(Y \mid X))^2 \mid X]$ is a random variable measuring spread *within* each slice of $X$. Eve's Law (the Law of Total Variance) states that unconditional variance equals average within-group noise plus between-group signal: $\text{Var}(Y) = E(\text{Var}(Y \mid X)) + \text{Var}(E(Y \mid X))$.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` for a courier network operating across three weather regimes (`"Clear"`, `"Rain"`, `"Storm"`) with probabilities `(0.60, 0.30, 0.10)`, conditional mean transit times `(25, 35, 55)` minutes, and conditional standard deviations `(4, 6, 10)` minutes. Summarize `overall_mean`, `within_var` ($E(\text{Var}(Y \mid X))$), `between_var` ($\text{Var}(E(Y \mid X))$), `total_var`, `total_sd`, and `between_share` (`between_var / total_var`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd for a courier network operating across three weather regimes (\"Clear\", \"Rain\", \"Storm\") with probabilities (0.60, 0.30, 0.10), conditional mean transit times (25, 35, 55) minutes, and conditional standard deviations (4, 6, 10) minutes. Summarize overall_mean, within_var, between_var, total_var, total_sd, and between_share (between_var / total_var). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-1-answer
+#| echo: true
+tibble(
+  regime = c("Clear", "Rain", "Storm"),
+  prob = c(0.60, 0.30, 0.10),
+  cond_mean = c(25, 35, 55),
+  cond_sd = c(4, 6, 10)
+) |>
+  summarize(
+    overall_mean = sum(prob * cond_mean),
+    within_var = sum(prob * cond_sd^2),
+    between_var = sum(prob * (cond_mean - overall_mean)^2),
+    total_var = within_var + between_var,
+    total_sd = sqrt(total_var),
+    between_share = between_var / total_var
+  )
+```
+
+###
+
+Averaging the conditional variances `16`, `36`, and `100` gives `within_var = 30.4`, whereas shifts in the conditional mean (`25`, `35`, and `55` around `overall_mean = 31`) add `between_var = 84.0`—`73.4%` of the `114.4` total variance (`total_sd = 10.7` minutes). Forgetting the `Var(E(Y | X))` term is a classic mistake that would understate variance nearly fourfold (`30.4` vs `114.4`).
+
+### Exercise 2
+
+Verify that three-regime decomposition by simulating continuous transit times. Replace the code in that chunk so that with random seed `1`, it samples `20,000` deliveries across `"Clear"`, `"Rain"`, and `"Storm"` with probabilities `(0.60, 0.30, 0.10)`, draws Normal `minutes` with each regime's mean `(25, 35, 55)` and SD `(4, 6, 10)`, and summarizes empirical `sim_within_var`, `sim_between_var`, `eves_sum`, and `direct_var` (`mean((minutes - mean(minutes))^2)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it samples 20,000 deliveries across \"Clear\", \"Rain\", and \"Storm\" with probabilities (0.60, 0.30, 0.10), draws Normal minutes with each regime's mean (25, 35, 55) and SD (4, 6, 10), and summarizes empirical sim_within_var, sim_between_var, eves_sum, and direct_var (mean((minutes - mean(minutes))^2)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-2-answer
+#| echo: true
+set.seed(1)
+tibble(
+  regime = sample(c("Clear", "Rain", "Storm"), size = 20000, replace = TRUE, prob = c(0.60, 0.30, 0.10))
+) |>
+  mutate(
+    cond_mean = case_when(regime == "Clear" ~ 25, regime == "Rain" ~ 35, TRUE ~ 55),
+    cond_sd = case_when(regime == "Clear" ~ 4, regime == "Rain" ~ 6, TRUE ~ 10),
+    minutes = rnorm(n(), mean = cond_mean, sd = cond_sd)
+  ) |>
+  summarize(
+    sim_within_var = mean((minutes - cond_mean)^2),
+    sim_between_var = mean((cond_mean - mean(minutes))^2),
+    eves_sum = sim_within_var + sim_between_var,
+    direct_var = mean((minutes - mean(minutes))^2)
+  )
+```
+
+###
+
+Across `20,000` simulated trips, `sim_within_var` (`30.6`) and `sim_between_var` (`86.1`) track the theoretical `30.4` and `84.0`, and `eves_sum` matches `direct_var` (`116.7`) closely. Notice `minutes - mean(minutes)` splits into `(minutes - cond_mean) + (cond_mean - mean(minutes))`, whose cross-product averages to zero as $N \to \infty$.
+
+### Exercise 3
+
+On any finite multi-group dataset treated as an empirical distribution ($p_g = n_g / N$), Eve's Law holds *identically* and equals the analysis-of-variance (ANOVA) sum-of-squares decomposition. Replace the code in that chunk to group **datasets** `chickwts` (`71` chicks across `6` `feed` supplements) by `feed`, compute empirical `within_var`, `between_var`, `eves_total_var`, `direct_pop_var`, and `r_squared` (`between_var / direct_pop_var`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to group datasets::chickwts (71 chicks across 6 feed supplements) by feed, compute empirical within_var, between_var, eves_total_var, direct_pop_var, and r_squared (between_var / direct_pop_var). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-3-answer
+#| echo: true
+datasets::chickwts |>
+  mutate(overall_mean = mean(weight)) |>
+  group_by(feed) |>
+  summarize(
+    group_weight = n() / nrow(datasets::chickwts),
+    group_mean = mean(weight),
+    group_pop_var = mean((weight - mean(weight))^2),
+    overall_mean = first(overall_mean),
+    .groups = "drop"
+  ) |>
+  summarize(
+    within_var = sum(group_weight * group_pop_var),
+    between_var = sum(group_weight * (group_mean - overall_mean)^2),
+    eves_total_var = within_var + between_var,
+    direct_pop_var = mean((datasets::chickwts$weight - mean(datasets::chickwts$weight))^2),
+    r_squared = between_var / direct_pop_var
+  )
+```
+
+###
+
+Within-diet weight variance (`2,754`) plus between-diet mean variance (`3,255`) sums to `6,010`, matching `direct_pop_var` to machine precision, and `r_squared = 0.542` (`54.2%`) equals the exact $R^2$ of `lm(weight ~ feed, data = chickwts)`. Regression $R^2$ is simply the Eve's Law signal fraction $\text{Var}(\hat{Y}) / \text{Var}(Y)$.
+
+### Exercise 4
+
+Inspect how that variance decomposition translates onto the standard-deviation scale in a Bivariate Normal pair $(X, Y)$ with $\text{Var}(Y) = 100$ ($\sigma_Y = 10$), where $\text{Var}(E(Y \mid X)) = 100 \rho^2$ and $\text{Var}(Y \mid X) = 100(1 - \rho^2)$. Replace the code in that chunk to tabulate `within_var`, `between_var`, `cond_sd`, and `pct_sd_reduction` across `rho` in `0, 0.30, 0.50, 0.70, 0.90`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-4
+#| echo: false
+learnr2::question(
+  "Inspect how Eve's Law translates onto the standard-deviation scale in a Bivariate Normal pair (X, Y) with Var(Y) = 100 (sigma_Y = 10), where Var(E(Y | X)) = 100 * rho^2 and Var(Y | X) = 100 * (1 - rho^2). Replace the code in that chunk to tabulate within_var, between_var, cond_sd, and pct_sd_reduction across rho in 0, 0.30, 0.50, 0.70, 0.90. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-4-answer
+#| echo: true
+tibble(rho = c(0, 0.30, 0.50, 0.70, 0.90)) |>
+  mutate(
+    within_var = (1 - rho^2) * 100,
+    between_var = rho^2 * 100,
+    cond_sd = sqrt(within_var),
+    pct_sd_reduction = (1 - cond_sd / 10) * 100
+  )
+```
+
+###
+
+Because variances—not standard deviations—add in Eve's Law, a `0.50` correlation explains `25%` of variance (`between_var = 25`, `within_var = 75`) yet trims predictive standard deviation by just `13.4%` (`8.66` vs `10.0`). Even at `rho = 0.70` (`49%` of variance explained), `cond_sd` only drops `28.6%` to `7.14`.
+
+### Exercise 5
+
+Apply Eve's Law to a *random sum* $S_N = X_1 + \dots + X_N$ of independent claims with mean $E(X)$ and variance $\text{Var}(X)$. Since $\text{Var}(S_N \mid N) = N \text{Var}(X)$ and $E(S_N \mid N) = N E(X)$, Eve's Law yields $\text{Var}(S_N) = E(N)\text{Var}(X) + (EX)^2 \text{Var}(N)$. Replace the code in that chunk to compare three claim-count models sharing $E(N) = 20$—`"Fixed (N = 20)"` (`var_n = 0`), `"Poisson(20)"` (`var_n = 20`), and `"NegBinom(mu = 20, size = 5)"` (`var_n = 100`)—when each claim has mean \$500 and variance `62,500` (SD \$250), computing `within_var`, `between_var`, `total_sd`, and `between_share`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to compare three claim-count models sharing E(N) = 20—\"Fixed (N = 20)\" (var_n = 0), \"Poisson(20)\" (var_n = 20), and \"NegBinom(mu = 20, size = 5)\" (var_n = 100)—when each claim has mean $500 and variance 62,500 (SD $250), computing within_var, between_var, total_sd, and between_share. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-5-answer
+#| echo: true
+tibble(
+  count_model = c("Fixed (N = 20)", "Poisson(20)", "NegBinom(mu = 20, size = 5)"),
+  var_n = c(0, 20, 20 + 20^2 / 5)
+) |>
+  mutate(
+    within_var = 20 * 62500,
+    between_var = 500^2 * var_n,
+    total_sd = sqrt(within_var + between_var),
+    between_share = between_var / (within_var + between_var)
+  )
+```
+
+###
+
+All three portfolios average \$10,000 in claims (`20 * 500`), yet total SD more than doubles from \$1,118 under fixed `N = 20` to \$2,500 under `Poisson(20)` (`80%` count-driven variance) and \$5,123 under overdispersed `NegBinom` (`95.2%` count-driven). Notice that for compound Poisson sums ($\text{Var}(N) = \lambda$), the formula simplifies cleanly to $\text{Var}(S_N) = \lambda(\text{Var}(X) + (EX)^2) = \lambda E(X^2)$.
+
+### Exercise 6
+
+Test that compound Poisson claim-variance formula by simulation across portfolio sizes. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` annual claim totals at Poisson rates `lambda` in `5, 10, 20, 40` with $\text{Gamma}(\text{shape} = 4, \text{scale} = 125)$ claim sizes (mean \$500, variance `62,500`), comparing `sim_sd`, `exact_sd`, and `naive_fixed_n_sd` ($\sqrt{\lambda \cdot 62500}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it simulates 20,000 annual claim totals at Poisson rates lambda in 5, 10, 20, 40 with Gamma(shape = 4, scale = 125) claim sizes (mean $500, variance 62,500), comparing sim_sd, exact_sd, and naive_fixed_n_sd (sqrt(lambda * 62500)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-6-answer
+#| echo: true
+set.seed(1)
+tibble(lambda = c(5, 10, 20, 40)) |>
+  mutate(
+    sim_sd = map_dbl(
+      lambda,
+      ~ {
+        n_claims <- rpois(20000, lambda = .x)
+        sd(rgamma(20000, shape = 4 * n_claims, scale = 125))
+      }
+    ),
+    exact_sd = sqrt(lambda * 62500 + 500^2 * lambda),
+    naive_fixed_n_sd = sqrt(lambda * 62500)
+  )
+```
+
+###
+
+Every simulated SD (`1,249`, `1,765`, `2,499`, and `3,543`) matches $\sqrt{\lambda E(X^2)}$ (`1,250`, `1,768`, `2,500`, and `3,536`) within \$8, whereas plugging $E(N) = \lambda$ into the fixed-count formula `naive_fixed_n_sd` (`559`, `791`, `1,118`, and `1,581`) understates reserve risk by `55.3%` at every scale.
+
+### Exercise 7
+
+Now turn to the *Beta-Binomial* hierarchical model, where an unknown conversion rate $P \sim \text{Beta}(a, b)$ generates $Y \mid P \sim \text{Binomial}(n, P)$. By Beta-Binomial conjugacy, $P \mid (Y = y) \sim \text{Beta}(a + y, b + n - y)$, so the conditional expectation $E(P \mid Y) = \frac{a + Y}{a + b + n} = (1 - w_n)\frac{a}{a + b} + w_n \frac{Y}{n}$ shrinks the raw rate $Y / n$ toward the prior mean with weight $w_n = \frac{n}{a + b + n}$. Replace the code in that chunk to evaluate `successes`, `data_weight`, and `posterior_mean` under a $\text{Beta}(5, 15)$ prior (prior mean `0.25`, `20` prior pseudo-trials) for `raw_rate` in `0.10, 0.50` across sample sizes `n` in `10, 20, 80, 480`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to evaluate successes, data_weight, and posterior_mean under a Beta(5, 15) prior (prior mean 0.25, 20 prior pseudo-trials) for raw_rate in 0.10, 0.50 across sample sizes n in 10, 20, 80, 480. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-7-answer
+#| echo: true
+expand_grid(
+  raw_rate = c(0.10, 0.50),
+  n = c(10, 20, 80, 480)
+) |>
+  mutate(
+    successes = as.integer(raw_rate * n),
+    data_weight = n / (5 + 15 + n),
+    posterior_mean = (5 + successes) / (5 + 15 + n)
+  )
+```
+
+###
+
+At `n = 10` (`data_weight = 0.333`), a `5 / 10` (`0.50`) hot start shrinks two-thirds of the way back to `0.25` (`posterior_mean = 0.333`) and `1 / 10` (`0.10`) pulls up to `0.200`. At `n = 20` (`n = a + b`), prior and data carry equal `0.50` weight (`0.175` and `0.375`), while by `n = 480` (`data_weight = 0.960`) observed rates dominate (`0.106` and `0.490`).
+
+### Exercise 8
+
+Because $E(P \mid Y)$ is the exact conditional expectation of $P$ given $Y$, Topic 1's optimality theorem guarantees it beats the unshrunk maximum-likelihood estimate $Y / n$ in mean squared error whenever $P \sim \text{Beta}(5, 15)$. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` draws of $P \sim \text{Beta}(5, 15)$ and $Y \mid P \sim \text{Binomial}(n, P)$ at each `n` in `5, 10, 20, 50, 100`, computing `mle_rmse`, `bayes_rmse`, and `pct_rmse_drop`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it simulates 20,000 draws of P ~ Beta(5, 15) and Y | P ~ Binomial(n, P) at each n in 5, 10, 20, 50, 100, computing mle_rmse, bayes_rmse, and pct_rmse_drop. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-8-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(5, 10, 20, 50, 100)) |>
+  mutate(
+    res = map(
+      n,
+      ~ {
+        p_true <- rbeta(20000, 5, 15)
+        y_obs <- rbinom(20000, size = .x, prob = p_true)
+        tibble(
+          mle_rmse = sqrt(mean((y_obs / .x - p_true)^2)),
+          bayes_rmse = sqrt(mean(((5 + y_obs) / (20 + .x) - p_true)^2))
+        )
+      }
+    )
+  ) |>
+  unnest(res) |>
+  mutate(pct_rmse_drop = (1 - bayes_rmse / mle_rmse) * 100)
+```
+
+###
+
+Shrinkage cuts root-mean-squared estimation error by `55.6%` at `n = 5` (`0.0846` vs `0.191`), `41.8%` at `n = 10` (`0.0769` vs `0.132`), and `29.3%` at `n = 20` (`0.0670` vs `0.0947`) by damping noisy small-sample extremes (`0 / 5` or `4 / 5`). Even at `n = 100`, pooling `20` prior pseudo-trials trims RMSE by `8.54%`.
+
+### Exercise 9
+
+Apply Eve's Law to the marginal Beta-Binomial count $Y$ itself under $P \sim \text{Beta}(a, b)$ (`a = 5, b = 15`), where $\text{Var}(Y \mid P) = n P(1 - P)$ and $E(Y \mid P) = n P$. Replace the code in that chunk to compute `within_var` ($n \frac{ab}{(a+b)(a+b+1)}$), `between_var` ($n^2 \frac{ab}{(a+b)^2(a+b+1)}$), `total_var`, `between_share`, and `overdispersion` ($\frac{a + b + n}{a + b + 1}$ relative to a fixed-`p = 0.25` Binomial) across `n` in `1, 10, 20, 80, 200`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-9
+#| echo: false
+learnr2::question(
+  "Apply Eve's Law to the marginal Beta-Binomial count Y under P ~ Beta(5, 15), computing within_var, between_var, total_var, between_share, and overdispersion ((a + b + n) / (a + b + 1)) across n in 1, 10, 20, 80, 200. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-9-answer
+#| echo: true
+a <- 5
+b <- 15
+
+tibble(n = c(1, 10, 20, 80, 200)) |>
+  mutate(
+    within_var = n * (a * b) / ((a + b) * (a + b + 1)),
+    between_var = n^2 * (a * b) / ((a + b)^2 * (a + b + 1)),
+    total_var = within_var + between_var,
+    between_share = between_var / total_var,
+    overdispersion = (a + b + n) / (a + b + 1)
+  )
+```
+
+###
+
+Sampling noise `within_var` grows linearly in $n$ (`0.179` to `35.7`) while prior heterogeneity `between_var` grows quadratically (`0.00893` to `357`), inflating variance `10.5`-fold over a fixed Binomial by `n = 200`. Look at `between_share` (`0.0476, 0.333, 0.500, 0.800, 0.909`): it simplifies algebraically to $\frac{n}{a + b + n}$, the *exact* data weight $w_n$ in the posterior mean!
+
+### Exercise 10
+
+Eve's Law also works in reverse on $P$ given $Y$: $\text{Var}(P) = E(\text{Var}(P \mid Y)) + \text{Var}(E(P \mid Y))$, proving that observing $Y$ shrinks expected posterior variance to $(1 - w_n)\text{Var}(P) = \frac{a + b}{a + b + n}\text{Var}(P)$. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` Beta-Binomial pairs (`a = 5, b = 15`) at `n` in `1, 10, 20, 80, 200` and compares `sim_var_y`, `exact_var_y`, `mean_post_var_p`, and `exact_mean_post_var_p`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that with random seed 1, it simulates 20,000 Beta-Binomial pairs (a = 5, b = 15) at n in 1, 10, 20, 80, 200 and compares sim_var_y, exact_var_y, mean_post_var_p, and exact_mean_post_var_p. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-10-answer
+#| echo: true
+set.seed(1)
+tibble(n = c(1, 10, 20, 80, 200)) |>
+  mutate(
+    res = map(
+      n,
+      ~ {
+        p_draw <- rbeta(20000, 5, 15)
+        y_draw <- rbinom(20000, size = .x, prob = p_draw)
+        a_post <- 5 + y_draw
+        b_post <- 15 + .x - y_draw
+        post_var <- (a_post * b_post) / ((a_post + b_post)^2 * (a_post + b_post + 1))
+        tibble(
+          sim_var_y = var(y_draw),
+          exact_var_y = .x * (5 * 15) / 20^2 * (20 + .x) / 21,
+          mean_post_var_p = mean(post_var),
+          exact_mean_post_var_p = ((5 * 15) / (20^2 * 21)) * (20 / (20 + .x))
+        )
+      }
+    )
+  ) |>
+  unnest(res)
+```
+
+###
+
+While an individual posterior variance $\text{Var}(P \mid Y = y)$ can occasionally exceed prior variance (`0.00893`) on surprising outcomes, Eve's Law guarantees that *average* posterior variance strictly falls at every sample size—halving from `0.00893` to `0.00446` (`0.00448` simulated) at `n = 20` and dropping tenfold to `0.000812` by `n = 200`.
+
+### Exercise 11
+
+Make a rough plot of Beta-Binomial posterior mean shrinkage across sample sizes `n = 1` through `200` before polishing the final figure. Replace the code in that chunk to compute `posterior_mean = (5 + raw_rate * n) / (20 + n)` under a $\text{Beta}(5, 15)$ prior across `n = 1:200` for four observed sample proportions (`"10% Raw Rate"`, `"25% Raw Rate"`, `"40% Raw Rate"`, and `"60% Raw Rate"`) and plot `posterior_mean` against `n` colored by `Observed Rate`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-11
+#| echo: false
+learnr2::question(
+  "Make a rough plot of Beta-Binomial posterior mean shrinkage across sample sizes n = 1 through 200 before polishing the final figure. Replace the code in that chunk to compute posterior_mean = (5 + raw_rate * n) / (20 + n) under a Beta(5, 15) prior across n = 1:200 for four observed sample proportions (\"10% Raw Rate\", \"25% Raw Rate\", \"40% Raw Rate\", and \"60% Raw Rate\") and plot posterior_mean against n colored by Observed Rate. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-11-answer
+#| echo: true
+#| fig-alt: "Line chart of posterior mean E(P | Y) against sample size n from 1 to 200 under a Beta(5, 15) prior for four observed raw rates: 10%, 25%, 40%, and 60%. All four curves originate tightly around the 0.25 prior mean at n = 1 and fan smoothly outward toward their raw asymptotes as n grows, with 25% remaining flat at 0.25 throughout."
+expand_grid(
+  n = 1:200,
+  tibble(
+    raw_rate = c(0.10, 0.25, 0.40, 0.60),
+    `Observed Rate` = c("10% Raw Rate", "25% Raw Rate", "40% Raw Rate", "60% Raw Rate")
+  )
+) |>
+  mutate(posterior_mean = (5 + raw_rate * n) / (20 + n)) |>
+  ggplot(aes(x = n, y = posterior_mean, color = `Observed Rate`)) +
+  geom_line()
+```
+
+###
+
+All four trajectories pinch tightly around the `0.25` prior mean near `n = 1` (`0.220` to `0.320` at `n = 5`) before fanning smoothly toward their raw sample rates (`0.114` to `0.568` at `n = 200`), while an item right at the `25%` prior mean stays anchored at `0.25` for every `n`.
+
+### Exercise 12
+
+Polish that Beta-Binomial shrinkage plot into a finished graphic. Keep `n = 1:200` under the $\text{Beta}(5, 15)$ prior for the four observed rates (`10%`, `25%`, `40%`, `60%`), add a vertical dashed line at the half-shrinkage milestone `n = 20` (`a + b = 20` pseudo-trials, where `data_weight = 50%`) with points marking the four `n = 20` posterior means (`17.5%`, `25.0%`, `32.5%`, `42.5%`), format the y-axis as percentages, apply `theme_minimal()`, and include a clear title, a concrete takeaway subtitle, human-readable axis and legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-12
+#| echo: false
+learnr2::question(
+  "Polish that Beta-Binomial shrinkage plot into a finished graphic. Keep n = 1:200 under the Beta(5, 15) prior for the four observed rates (10%, 25%, 40%, 60%), add a vertical dashed line at the half-shrinkage milestone n = 20 (a + b = 20 pseudo-trials, where data_weight = 50%) with points marking the four n = 20 posterior means (17.5%, 25.0%, 32.5%, 42.5%), format the y-axis as percentages, apply theme_minimal(), and include a clear title, a concrete takeaway subtitle, human-readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: eves-law-and-beta-binomial-hierarchical-shrinkage-12-answer
+#| echo: true
+#| fig-alt: "Line chart of Beta(5, 15)-Binomial posterior mean conversion rate (10% to 60%) across sample sizes n from 1 to 200 for observed raw rates of 10%, 25%, 40%, and 60%, with a vertical dashed line and points at n = 20. Starting near 25% at n = 1, the curves reach exact half-shrinkage at n = 20 (17.5%, 25.0%, 32.5%, and 42.5%) and approach 11.4%, 25.0%, 38.6%, and 56.8% by n = 200."
+shrinkage_df <- expand_grid(
+  n = 1:200,
+  tibble(
+    raw_rate = c(0.60, 0.40, 0.25, 0.10),
+    `Observed Sample Rate` = fct_inorder(c(
+      "60% Raw Rate",
+      "40% Raw Rate",
+      "25% Raw Rate (Prior Mean)",
+      "10% Raw Rate"
+    ))
+  )
+) |>
+  mutate(posterior_mean = (5 + raw_rate * n) / (20 + n))
+
+shrinkage_df |>
+  ggplot(aes(x = n, y = posterior_mean, color = `Observed Sample Rate`)) +
+  geom_vline(xintercept = 20, linetype = "dashed", color = "gray45") +
+  geom_line(linewidth = 1) +
+  geom_point(data = filter(shrinkage_df, n == 20), size = 2.6) +
+  scale_y_continuous(labels = label_percent(), limits = c(0.10, 0.60)) +
+  theme_minimal() +
+  labs(
+    title = "Beta(5, 15)-Binomial Posterior Mean Shrinkage by Sample Size",
+    subtitle = "At n = 20 (50% data weight), raw 10% and 60% rates shrink halfway to 17.5% and 42.5% before reaching 11.4% and 56.8% at n = 200",
+    x = "Sample Size (Number of Binomial Trials, n)",
+    y = "Posterior Mean E(P | Y)",
+    color = "Observed Rate (Y / n)",
+    caption = "Source: Exact Beta(5, 15)-Binomial conjugate posterior formulas (prior mean = 25%)"
+  )
+```
+
+###
+
+Interpreting `a + b = 20` as prior pseudo-trials makes every point on the curve transparent: when `n = 20` matches the prior's effective sample size, data and prior split `50-50`, and as `n` climbs toward `200` (`90.9%` data weight), empirical evidence steadily overrides prior pooling.
+
+## Summary
+
+This tutorial covered Chapter 9: Conditional Expectation from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how conditional expectation acts as a random variable that minimizes mean squared prediction error, how Adam's Law and first-step conditioning solve random sums and coin-pattern waiting times, and how Eve's Law decomposes total variance across multi-group models, compound claims, and Beta-Binomial shrinkage.
+
+To see hierarchical shrinkage reduce real-world prediction error on baseball batting averages and disease rates, read Bradley Efron and Carl Morris's classic 1975 paper [*Data Analysis Using Stein's Estimator and Its Generalizations*](https://doi.org/10.1080/01621459.1975.10479864) in the *Journal of the American Statistical Association*, alongside the [**stats** Beta distribution documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Beta.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/conditional-expectation/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto analysis pairs `20,000`-run waiting-time distributions for `HH` (`6.02` flips) versus `HT` (`4.02` flips) with $\text{Beta}(5, 15)$-Binomial shrinkage curves and Eve's Law variance decompositions.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/conditional-expectation/`.
+
+###
+
+Chapter 10 ("Inequalities and Limit Theorems") builds on conditional expectation and variance decompositions to establish Markov's, Chebyshev's, and Jensen's inequalities alongside the Law of Large Numbers and the Central Limit Theorem.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "conditional-expectation")
+```
