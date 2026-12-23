@@ -280,7 +280,7 @@ Forgetting the negative root leaves `one_branch` at exactly half the true densit
 
 ### Exercise 6
 
-In two dimensions, mapping $(R, \Theta)$ to Cartesian coordinates $(Z_1, Z_2) = (R\cos\Theta, R\sin\Theta)$ scales area by the $2 \times 2$ Jacobian determinant $\det \frac{\partial(z_1, z_2)}{\partial(r, \theta)} = (\cos\theta)(r\cos\theta) - (-r\sin\theta)(\sin\theta)$. Replace the code in that chunk with a four-row tibble at `r = c(0.5, 1, 2, 3)` and `theta = c(pi / 6, pi / 3, 3 * pi / 4, 4 * pi / 3)` showing `det_jacobian`, the polar radial density `rayleigh_pdf` ($r e^{-r^2/2}$), `rayleigh_surv` ($e^{-r^2/2}$), and `expo_half_surv` (`pexp(r^2, rate = 0.5, lower.tail = FALSE)`). Render.
+In two dimensions, mapping $(R, \Theta)$ to Cartesian coordinates $(Z_1, Z_2) = (R\cos\Theta, R\sin\Theta)$ scales area by the $2 \times 2$ Jacobian determinant $\det \frac{\partial(z_1, z_2)}{\partial(r, \theta)} = (\cos\theta)(r\cos\theta) - (-r\sin\theta)(\sin\theta)$. Replace the code in that chunk with a four-row `tibble(r = c(0.5, 1, 2, 3), theta = c(pi / 6, pi / 3, 3 * pi / 4, 4 * pi / 3))` showing `det_jacobian`, the polar radial density `rayleigh_pdf` ($r e^{-r^2/2}$), `rayleigh_surv` ($e^{-r^2/2}$), and `expo_half_surv` (`pexp(r^2, rate = 0.5, lower.tail = FALSE)`). Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 

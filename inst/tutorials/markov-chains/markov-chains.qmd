@@ -1,0 +1,1344 @@
+---
+title: "Markov Chains"
+subtitle: "Transition matrices, multi-step matrix powers, Gambler's Ruin, absorbing chains, stationary distributions, and Google PageRank."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 11
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 11: Markov Chains from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how transition matrices and Chapman-Kolmogorov powers propagate multi-step probabilities, why tiny house edges crush high-stakes survival in Gambler's Ruin and absorbing chains, and how irreducibility, aperiodicity, and stationary distributions power Google PageRank.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `markov-chains`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Markov Chains"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named markov-chains. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Markov Chains\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+A discrete-time *Markov chain* $X_0, X_1, X_2, \dots$ on a finite state space satisfies the Markov property $P(X_{n+1} = j \mid X_n = i, X_{n-1}, \dots, X_0) = P(X_{n+1} = j \mid X_n = i)$, meaning future transitions depend on past history solely through the current state.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Attaching **tidyverse** loads **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[purrr](https://purrr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for iterating transition matrices and simulating random walks, while **scales** formats probabilities and bankrolls and base R supplies matrix multiplication (`%*%`), `solve()`, and `eigen()` for exact Markov chain calculations.
+
+## Transition matrices, multi-step powers, and Gambler's Ruin
+
+A time-homogeneous Markov chain on $M$ states is completely governed by its $M \times M$ transition matrix $P = (p_{ij})$, where row $i$ lists the probabilities of moving from state $i$ to each state $j$ in one step. Raising $P$ to the $n$th power sums over every $n$-step path automatically, while chains with absorbing boundary states—epitomized by Gambler's Ruin—reveal how even a tiny negative drift transforms long-run survival.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that builds a `3 x 3` daily weather transition matrix `P` across states `"Sunny"`, `"Cloudy"`, and `"Rainy"` with row `"Sunny"` equal to `c(0.70, 0.20, 0.10)`, row `"Cloudy"` equal to `c(0.30, 0.50, 0.20)`, and row `"Rainy"` equal to `c(0.30, 0.25, 0.45)`. Convert `P` into a tibble with column `from` and append `row_sum` (`rowSums(P)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that builds a 3 x 3 daily weather transition matrix P across states \"Sunny\", \"Cloudy\", and \"Rainy\" with row \"Sunny\" equal to c(0.70, 0.20, 0.10), row \"Cloudy\" equal to c(0.30, 0.50, 0.20), and row \"Rainy\" equal to c(0.30, 0.25, 0.45). Convert P into a tibble with column from and append row_sum (rowSums(P)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-1-answer
+#| echo: true
+states <- c("Sunny", "Cloudy", "Rainy")
+P <- matrix(
+  c(
+    0.70, 0.20, 0.10,
+    0.30, 0.50, 0.20,
+    0.30, 0.25, 0.45
+  ),
+  nrow = 3,
+  byrow = TRUE,
+  dimnames = list(states, states)
+)
+
+as_tibble(P, rownames = "from") |>
+  mutate(row_sum = rowSums(P))
+```
+
+###
+
+Every row of a valid transition matrix sums to `1` because leaving state $i$ for one of the three tomorrow states partitions the sample space. Column sums here are `1.30`, `0.95`, and `0.75`, showing that transition matrices are *row-stochastic* rather than doubly stochastic.
+
+### Exercise 2
+
+Verify the two-step Chapman-Kolmogorov equation $P^{(2)}_{ij} = \sum_k p_{ik} p_{kj}$ for starting `"Sunny"` on Monday and ending `"Rainy"` on Wednesday. Replace the code in that chunk to build a three-row tibble across every intermediate `tuesday_state` showing `step_1` (`P["Sunny", ]`), `step_2` (`P[, "Rainy"]`), `path_prob` (`step_1 * step_2`), `cum_prob` (`cumsum(path_prob)`), and `matrix_p2` (`(P %*% P)["Sunny", "Rainy"]`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-2
+#| echo: false
+learnr2::question(
+  "Verify the two-step Chapman-Kolmogorov equation for starting \"Sunny\" on Monday and ending \"Rainy\" on Wednesday. Replace the code in that chunk to build a three-row tibble across every intermediate tuesday_state showing step_1 (P[\"Sunny\", ]), step_2 (P[, \"Rainy\"]), path_prob (step_1 * step_2), cum_prob (cumsum(path_prob)), and matrix_p2 ((P %*% P)[\"Sunny\", \"Rainy\"]). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-2-answer
+#| echo: true
+states <- c("Sunny", "Cloudy", "Rainy")
+P <- matrix(
+  c(0.70, 0.20, 0.10, 0.30, 0.50, 0.20, 0.30, 0.25, 0.45),
+  nrow = 3,
+  byrow = TRUE,
+  dimnames = list(states, states)
+)
+
+tibble(
+  tuesday_state = states,
+  step_1 = P["Sunny", ],
+  step_2 = P[, "Rainy"],
+  path_prob = step_1 * step_2,
+  cum_prob = cumsum(path_prob),
+  matrix_p2 = (P %*% P)["Sunny", "Rainy"]
+)
+```
+
+###
+
+Conditioning on Tuesday's weather splits Wednesday rain (`0.155` total) into three disjoint two-step paths: Sunny-Sunny-Rainy (`0.070`), Sunny-Cloudy-Rainy (`0.040`), and Sunny-Rainy-Rainy (`0.045`). Matrix multiplication `P %*% P` computes that exact law-of-total-probability dot product simultaneously for all nine origin-destination pairs.
+
+### Exercise 3
+
+Track how repeated matrix powers $P^n$ erase memory of day-`0` weather. Replace the code in that chunk to compute `P^n` across `step` values `0, 1, 2, 5, 10, 25` and compare `sunny_from_sunny` (`(P^n)["Sunny", "Sunny"]`), `sunny_from_rainy` (`(P^n)["Rainy", "Sunny"]`), and their difference `gap`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-3
+#| echo: false
+learnr2::question(
+  "Track how repeated matrix powers P^n erase memory of day-0 weather. Replace the code in that chunk to compute P^n across step values 0, 1, 2, 5, 10, 25 and compare sunny_from_sunny ((P^n)[\"Sunny\", \"Sunny\"]), sunny_from_rainy ((P^n)[\"Rainy\", \"Sunny\"]), and their difference gap. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-3-answer
+#| echo: true
+states <- c("Sunny", "Cloudy", "Rainy")
+P <- matrix(
+  c(0.70, 0.20, 0.10, 0.30, 0.50, 0.20, 0.30, 0.25, 0.45),
+  nrow = 3,
+  byrow = TRUE,
+  dimnames = list(states, states)
+)
+mat_power <- function(M, n) {
+  if (n == 0) return(diag(nrow(M)))
+  Reduce(`%*%`, replicate(n, M, simplify = FALSE))
+}
+
+tibble(step = c(0L, 1L, 2L, 5L, 10L, 25L)) |>
+  mutate(
+    sunny_from_sunny = map_dbl(step, ~ mat_power(P, .x)[1, 1]),
+    sunny_from_rainy = map_dbl(step, ~ mat_power(P, .x)[3, 1]),
+    gap = sunny_from_sunny - sunny_from_rainy
+  )
+```
+
+###
+
+An initial gap of `1.00` between starting Sunny versus starting Rainy shrinks to `0.160` after `2` days, `0.0102` after `5` days, and `0.000105` after `10` days, with both forecasts converging to `0.500` by day `25`. Remember that matrix power `P %*% P` is completely different from R's elementwise `P^2`, which squares individual entries without summing across intermediate states.
+
+### Exercise 4
+
+Cross-check row `"Sunny"` of $P^4$ via Monte Carlo simulation. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` four-step weather trajectories starting at `"Sunny"` and compares `exact_prob` (`(P^4)["Sunny", ]`) against `sim_prob` and `diff` (`sim_prob - exact_prob`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-4
+#| echo: false
+learnr2::question(
+  "Cross-check row \"Sunny\" of P^4 via Monte Carlo simulation. Replace the code in that chunk so that with random seed 1, it simulates 20,000 four-step weather trajectories starting at \"Sunny\" and compares exact_prob ((P^4)[\"Sunny\", ]) against sim_prob and diff (sim_prob - exact_prob). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-4-answer
+#| echo: true
+set.seed(1)
+states <- c("Sunny", "Cloudy", "Rainy")
+P <- matrix(
+  c(0.70, 0.20, 0.10, 0.30, 0.50, 0.20, 0.30, 0.25, 0.45),
+  nrow = 3,
+  byrow = TRUE,
+  dimnames = list(states, states)
+)
+P4 <- Reduce(`%*%`, replicate(4, P, simplify = FALSE))
+
+sim_4step <- replicate(20000, {
+  s <- 1L
+  for (t in 1:4) s <- sample.int(3L, 1L, prob = P[s, ])
+  states[s]
+})
+
+tibble(state = states) |>
+  mutate(
+    exact_prob = P4["Sunny", state],
+    sim_prob = map_dbl(state, ~ mean(sim_4step == .x)),
+    diff = sim_prob - exact_prob
+  )
+```
+
+###
+
+Across `20,000` simulated trajectories, empirical day-`4` shares (`0.511`, `0.294`, `0.194`) match exact $P^4$ entries (`0.513`, `0.295`, `0.192`) within `0.0024`. At each step the simulator only inspects `s` to look up row `P[s, ]`, directly operationalizing the Markov memoryless property in code.
+
+### Exercise 5
+
+Now introduce *absorbing states* through Gambler's Ruin on states `\$0` through `\$5` ($N = 5$) in a fair game ($p = 0.50$), where `0` (bankruptcy) and `5` (target goal) have self-transition probability `1` and interior states `1` through `4` step `-1` or `+1` with probability `0.50`. Replace the code in that chunk to build the `6 x 6` matrix `P_ruin5`, compute its `20`th power `P_ruin5_20`, and display `start_wealth` (`0:5`), `ruin_at_0`, `interior_mass` (sum across states `1` through `4`), `win_at_5`, and `exact_fair_win` (`start_wealth / 5`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-5
+#| echo: false
+learnr2::question(
+  "Now introduce absorbing states through Gambler's Ruin on states $0 through $5 (N = 5) in a fair game (p = 0.50), where 0 and 5 have self-transition probability 1 and interior states 1 through 4 step -1 or +1 with probability 0.50. Replace the code in that chunk to build the 6 x 6 matrix P_ruin5, compute its 20th power P_ruin5_20, and display start_wealth (0:5), ruin_at_0, interior_mass (sum across states 1 through 4), win_at_5, and exact_fair_win (start_wealth / 5). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-5-answer
+#| echo: true
+P_ruin5 <- matrix(0, nrow = 6, ncol = 6, dimnames = list(0:5, 0:5))
+P_ruin5[1, 1] <- 1
+P_ruin5[6, 6] <- 1
+for (i in 1:4) {
+  P_ruin5[i + 1, i] <- 0.50
+  P_ruin5[i + 1, i + 2] <- 0.50
+}
+
+P_ruin5_20 <- Reduce(`%*%`, replicate(20, P_ruin5, simplify = FALSE))
+
+tibble(
+  start_wealth = 0:5,
+  ruin_at_0 = P_ruin5_20[, 1],
+  interior_mass = rowSums(P_ruin5_20[, 2:5]),
+  win_at_5 = P_ruin5_20[, 6],
+  exact_fair_win = (0:5) / 5
+)
+```
+
+###
+
+Interior states `1` through `4` are *transient*—after `20` bets at most `0.0169` of probability mass remains unabsorbed—while absorbing states `0` and `5` are *recurrent* traps whose long-run columns depend permanently on `start_wealth`. For a fair walk ($p = 0.50$), zero expected net gain ($0 \cdot (1 - w_i) + N \cdot w_i = i$) forces the exact win probability $w_i = i / N$ (`0.20`, `0.40`, `0.60`, `0.80`).
+
+### Exercise 6
+
+See what happens to Gambler's Ruin when a fair game ($p = 0.50$, win probability $i / N$) shifts to a slight house edge ($p = 0.48$, $q = 0.52$, win probability $\frac{1 - (q/p)^i}{1 - (q/p)^N}$). Replace the code in that chunk to compare starting halfway (`start_i = target_N / 2`) across `target_N` in `10, 20, 50, 100, 200`, reporting `fair_win`, `biased_win`, and `odds_drop_ratio` (`fair_win / biased_win`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-6
+#| echo: false
+learnr2::question(
+  "See what happens to Gambler's Ruin when a fair game (p = 0.50, win probability i / N) shifts to a slight house edge (p = 0.48, q = 0.52, win probability (1 - (q/p)^i) / (1 - (q/p)^N)). Replace the code in that chunk to compare starting halfway (start_i = target_N / 2) across target_N in 10, 20, 50, 100, 200, reporting fair_win, biased_win, and odds_drop_ratio (fair_win / biased_win). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-6-answer
+#| echo: true
+tibble(target_N = c(10L, 20L, 50L, 100L, 200L)) |>
+  mutate(
+    start_i = target_N / 2,
+    fair_win = start_i / target_N,
+    biased_win = (1 - (0.52 / 0.48)^start_i) / (1 - (0.52 / 0.48)^target_N),
+    odds_drop_ratio = fair_win / biased_win
+  )
+```
+
+###
+
+Starting halfway always wins `0.500` of fair games regardless of stakes, whereas a `2`-percentage-point house edge ($q / p = 13 / 12 \approx 1.083$) compounds exponentially with `target_N`, slashing win probability from `0.401` at `N = 10` to `0.119` at `N = 50`, `0.0179` at `N = 100` (`27.9` times lower), and `0.000334` (`1` in `2,994`) at `N = 200`.
+
+### Exercise 7
+
+Test the classic *bold play versus timid play* lesson under $p = 0.48$ when a gambler enters a casino with `\$50` hoping to reach `\$100` before going broke. Replace the code in that chunk with a tibble across `bet_size` values `50, 25, 10, 5, 1` computing `effective_N` (`100 / bet_size`), `start_units` (`50 / bet_size`), `win_prob`, and `expected_final_wealth` (`100 * win_prob`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-7
+#| echo: false
+learnr2::question(
+  "Test the classic bold play versus timid play lesson under p = 0.48 when a gambler enters a casino with $50 hoping to reach $100 before going broke. Replace the code in that chunk with a tibble across bet_size values 50, 25, 10, 5, 1 computing effective_N (100 / bet_size), start_units (50 / bet_size), win_prob, and expected_final_wealth (100 * win_prob). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-7-answer
+#| echo: true
+tibble(bet_size = c(50, 25, 10, 5, 1)) |>
+  mutate(
+    effective_N = 100 / bet_size,
+    start_units = 50 / bet_size,
+    win_prob = (1 - (0.52 / 0.48)^start_units) / (1 - (0.52 / 0.48)^effective_N),
+    expected_final_wealth = 100 * win_prob
+  )
+```
+
+###
+
+Staking all `\$50` on a single spin (`effective_N = 2`) gives a `0.480` chance of doubling up (`\$48.00` expected return), whereas subdividing into `\$1` bets (`effective_N = 100`) collapses success to `0.0179` (`\$1.79` expected return). Smaller bets force hundreds of trials, giving the Law of Large Numbers time to lock in the house's negative drift.
+
+### Exercise 8
+
+Compare the exact *expected duration* (number of bets until absorption at `\$0` or `\$100`) on an $N = 100$ table between fair play ($i(N - i)$) and house-biased play ($p = 0.48$, where $E(T_i) = \frac{i - N w_i}{q - p}$ and $w_i$ is the win probability). Replace the code in that chunk to evaluate `start_i` in `10, 25, 50, 75, 90`, printing `fair_steps`, `biased_win`, `biased_steps`, and `ratio` (`biased_steps / fair_steps`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-8
+#| echo: false
+learnr2::question(
+  "Compare the exact expected duration (number of bets until absorption at $0 or $100) on an N = 100 table between fair play (i * (N - i)) and house-biased play (p = 0.48, where expected steps equal (i - N * biased_win) / (q - p)). Replace the code in that chunk to evaluate start_i in 10, 25, 50, 75, 90, printing fair_steps, biased_win, biased_steps, and ratio (biased_steps / fair_steps). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-8-answer
+#| echo: true
+tibble(start_i = c(10, 25, 50, 75, 90)) |>
+  mutate(
+    fair_steps = start_i * (100 - start_i),
+    biased_win = (1 - (0.52 / 0.48)^start_i) / (1 - (0.52 / 0.48)^100),
+    biased_steps = (start_i - 100 * biased_win) / (0.52 - 0.48),
+    ratio = biased_steps / fair_steps
+  )
+```
+
+###
+
+Starting at `\$50`, a fair walk wanders for `2,500` expected bets before hitting a boundary, while the `-0.04` dollar-per-bet drift under `p = 0.48` cuts expected duration nearly in half to `1,205` bets (`ratio = 0.482`). Starting near the goal at `\$90` reverses that comparison (`1,128` biased bets vs `900` fair bets, `ratio = 1.25`) because `55.1%` of biased walks fail to reach `\$100` (`biased_win = 0.449`) and must trek all `90` dollars back down to `\$0`.
+
+### Exercise 9
+
+For any absorbing Markov chain with transient-to-transient submatrix $Q$ and transient-to-absorbing submatrix $R$, the *fundamental matrix* $F = (I - Q)^{-1}$ gives expected visits $F_{ij}$ to transient state $j$ before absorption, total expected duration $F \mathbf{1}$, and absorption probabilities $F R$. Replace the code in that chunk to build the `9 x 9` transient matrix `Q` and `9 x 2` absorbing matrix `R_abs` for Gambler's Ruin with `N = 10` and `p = 0.48`, solve `F_mat <- solve(diag(9) - Q)`, and print `start_i` (`1:9`), `visits_to_5` (`F_mat[, 5]`), `fund_steps` (`rowSums(F_mat)`), `formula_steps`, and `fund_win` (`(F_mat %*% R_abs)[, "goal"]`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-9
+#| echo: false
+learnr2::question(
+  "Build the 9 x 9 transient matrix Q and 9 x 2 absorbing matrix R_abs for Gambler's Ruin with N = 10 and p = 0.48, compute F_mat <- solve(diag(9) - Q), and print start_i (1:9), visits_to_5 (F_mat[, 5]), fund_steps (rowSums(F_mat)), formula_steps, and fund_win ((F_mat %*% R_abs)[, \"goal\"]). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-9-answer
+#| echo: true
+Q <- matrix(0, nrow = 9, ncol = 9)
+for (i in 1:9) {
+  if (i > 1) Q[i, i - 1] <- 0.52
+  if (i < 9) Q[i, i + 1] <- 0.48
+}
+R_abs <- cbind(ruin = c(0.52, rep(0, 8)), goal = c(rep(0, 8), 0.48))
+F_mat <- solve(diag(9) - Q)
+
+tibble(
+  start_i = 1:9,
+  visits_to_5 = F_mat[, 5],
+  fund_steps = rowSums(F_mat),
+  formula_steps = (start_i - 10 * ((1 - (0.52 / 0.48)^start_i) / (1 - (0.52 / 0.48)^10))) / (0.52 - 0.48),
+  fund_win = (F_mat %*% R_abs)[, "goal"]
+)
+```
+
+###
+
+Because $\sum_{n=0}^{\infty} Q^n = (I - Q)^{-1}$ sums expected indicator visits over every time step $n \ge 0$, `fund_steps` (`24.7` at `start_i = 5`) matches the closed-form difference-equation duration to every decimal place. Entry `F_mat[5, 5] = 4.94` reveals that a player starting at `\$5` visits `\$5` nearly five times on average (counting step `0`) before reaching `\$0` or `\$10` (`fund_win = 0.401`).
+
+### Exercise 10
+
+Verify both absorption probabilities and expected durations via simulation on an `N = 20` table with `p = 0.48`. Replace the code in that chunk so that with random seed `1`, it simulates `10,000` games at each `start_i` in `5, 10, 15` and compares `exact_win`, `sim_win`, `exact_steps`, and `sim_steps`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-10
+#| echo: false
+learnr2::question(
+  "Verify both absorption probabilities and expected durations via simulation on an N = 20 table with p = 0.48. Replace the code in that chunk so that with random seed 1, it simulates 10,000 games at each start_i in 5, 10, 15 and compares exact_win, sim_win, exact_steps, and sim_steps. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-10-answer
+#| echo: true
+set.seed(1)
+sim_gambler <- function(i0, N = 20L, p = 0.48, n_games = 10000L) {
+  w <- rep(i0, n_games)
+  steps <- integer(n_games)
+  active <- w > 0L & w < N
+  while (any(active)) {
+    k <- sum(active)
+    w[active] <- w[active] + ifelse(runif(k) < p, 1L, -1L)
+    steps[active] <- steps[active] + 1L
+    active <- w > 0L & w < N
+  }
+  tibble(sim_win = mean(w == N), sim_steps = mean(steps))
+}
+
+tibble(start_i = c(5L, 10L, 15L)) |>
+  mutate(
+    exact_win = (1 - (0.52 / 0.48)^start_i) / (1 - (0.52 / 0.48)^20),
+    exact_steps = (start_i - 20 * exact_win) / (0.52 - 0.48),
+    sim = map(start_i, sim_gambler)
+  ) |>
+  unnest(sim) |>
+  select(start_i, exact_win, sim_win, exact_steps, sim_steps)
+```
+
+###
+
+Vectorized `10,000`-game estimates track both analytical formulas closely across all three starting fortunes—at `start_i = 10`, `sim_win` is `0.314` versus `0.310` exact, and `sim_steps` is `94.4` versus `95.0` exact. Notice how game duration peaks near the middle (`95.0` steps at `\$10` vs `62.8` at `\$5` and `81.6` at `\$15`) where neither absorbing boundary is immediately adjacent.
+
+### Exercise 11
+
+Make a rough plot comparing Gambler's Ruin survival curves across single-bet odds before polishing the section's final chart. Replace the code in that chunk to evaluate `win_prob` across every starting bankroll `i` from `0` to `100` (`N = 100`) for `p` in `0.52, 0.50, 0.48, 0.45` and plot `win_prob` against `i` colored by `p`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-11
+#| echo: false
+learnr2::question(
+  "Make a rough plot comparing Gambler's Ruin survival curves across single-bet odds before polishing the section's final chart. Replace the code in that chunk to evaluate win_prob across every starting bankroll i from 0 to 100 (N = 100) for p in 0.52, 0.50, 0.48, 0.45 and plot win_prob against i colored by p. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-11-answer
+#| echo: true
+#| fig-alt: "Line chart of Gambler's Ruin win probability from 0 to 1 against starting bankroll i from 0 to 100 for four single-bet win probabilities: p = 0.45, p = 0.48, p = 0.50, and p = 0.52. Fair play (p = 0.50) forms the straight diagonal i / 100, p = 0.52 bows steeply concave near 1.00 by i = 50, while p = 0.48 and p = 0.45 stay pinned near zero until high starting bankrolls above 70 and 85."
+expand_grid(i = 0:100, p = c(0.52, 0.50, 0.48, 0.45)) |>
+  mutate(
+    q = 1 - p,
+    win_prob = if_else(p == 0.50, i / 100, (1 - (q / p)^i) / (1 - (q / p)^100)),
+    game = paste0("p = ", format(p, nsmall = 2))
+  ) |>
+  ggplot(aes(x = i, y = win_prob, color = game)) +
+  geom_line()
+```
+
+###
+
+Fair play (`p = 0.50`) traces the exact diagonal `i / 100`, whereas replacing `1` with `(q / p)^i` bends `p = 0.48` and `p = 0.45` into convex exponential curves that stay nearly flat near zero across the bottom half of the table and shoot upward only close to `\$100`.
+
+### Exercise 12
+
+Polish that four-curve Gambler's Ruin comparison (`N = 100`, `i = 0:100`) into a publication-ready graphic. Format the x-axis as dollars and the y-axis as percentages, add a vertical dashed line and points highlighting `i = 50` (`\$50`), label the four curves `"Player Edge (p = 0.52)"`, `"Fair Game (p = 0.50)"`, `"2% House Edge (p = 0.48)"`, and `"5% House Edge (p = 0.45)"`, apply `theme_minimal()`, and include a descriptive title, a subtitle citing exact `\$50` win rates (`98.2%`, `50.0%`, `1.8%`, and `0.004%`), readable axis and legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-12
+#| echo: false
+learnr2::question(
+  "Polish that four-curve Gambler's Ruin comparison (N = 100, i = 0:100) into a publication-ready graphic. Format the x-axis as dollars and the y-axis as percentages, add a vertical dashed line and points highlighting i = 50 ($50), label the four curves \"Player Edge (p = 0.52)\", \"Fair Game (p = 0.50)\", \"2% House Edge (p = 0.48)\", and \"5% House Edge (p = 0.45)\", apply theme_minimal(), and include a descriptive title, a subtitle citing exact $50 win rates (98.2%, 50.0%, 1.8%, and 0.004%), readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-12-answer
+#| echo: true
+#| fig-alt: "Line chart of probability of reaching $100 before $0 (0% to 100%) across starting bankrolls from $0 to $100 for four single-bet win probabilities, with a vertical dashed reference line and points at $50. At $50 starting bankroll, Player Edge (p = 0.52) reaches 98.2%, Fair Game (p = 0.50) sits at 50.0%, 2% House Edge (p = 0.48) drops to 1.8%, and 5% House Edge (p = 0.45) sits at 0.004%."
+expand_grid(i = 0:100, p = c(0.52, 0.50, 0.48, 0.45)) |>
+  mutate(
+    q = 1 - p,
+    win_prob = if_else(p == 0.50, i / 100, (1 - (q / p)^i) / (1 - (q / p)^100)),
+    game = factor(
+      p,
+      levels = c(0.52, 0.50, 0.48, 0.45),
+      labels = c(
+        "Player Edge (p = 0.52)",
+        "Fair Game (p = 0.50)",
+        "2% House Edge (p = 0.48)",
+        "5% House Edge (p = 0.45)"
+      )
+    )
+  ) |>
+  ggplot(aes(x = i, y = win_prob, color = game)) +
+  geom_vline(xintercept = 50, linetype = "dashed", color = "gray60") +
+  geom_line(linewidth = 1) +
+  geom_point(data = ~ filter(.x, i == 50), size = 2.6) +
+  scale_x_continuous(labels = label_dollar()) +
+  scale_y_continuous(labels = label_percent()) +
+  theme_minimal() +
+  labs(
+    title = "Gambler's Ruin Survival Probability on a $100 Target Table",
+    subtitle = "From a $50 bankroll, win rates span 98.2% (p = 0.52), 50.0% (fair), 1.8% (p = 0.48), and 0.004% (p = 0.45)",
+    x = "Starting Bankroll",
+    y = "Probability of Reaching $100 Before $0",
+    color = "Single-Bet Win Odds",
+    caption = "Source: Exact Gambler's Ruin absorption probabilities (N = 100)"
+  )
+```
+
+###
+
+Notice the exact mirror symmetry at `\$50` between `p = 0.52` (`98.2%`) and `p = 0.48` (`1.8%`, summing to `100.0%`): viewing the game from the opponent's side swaps `p` with `q`, start `i` with `N - i`, and winning with ruin.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze transition powers and Gambler's Ruin
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: transition-matrices-multi-step-powers-and-gamblers-ruin-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze transition powers and Gambler's Ruin In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c41a2b (HEAD -> main, origin/main) Analyze transition powers and Gambler's Ruin
+3a19e07 Initial commit
+```
+
+###
+
+Absorbing chains eventually lock into boundary traps, whereas chains where every state can still reach every other state settle into a dynamic equilibrium studied next.
+
+## Stationary distributions, periodicity, and Google PageRank
+
+A probability row vector $\boldsymbol{\pi} = (\pi_1, \dots, \pi_M)$ is a *stationary distribution* of $P$ if $\boldsymbol{\pi} P = \boldsymbol{\pi}$, meaning one step of the chain leaves state probabilities unchanged. On a finite state space, *irreducibility* (every state can reach every other state) guarantees a unique stationary distribution $\pi_i = 1 / E(T_i \mid X_0 = i)$, while adding *aperiodicity* guarantees that multi-step powers $P^n$ actually converge to $\boldsymbol{\pi}$—the theorem behind Google PageRank.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that computes the stationary distribution of the `3 x 3` weather matrix `P` (`Sunny`: `0.70, 0.20, 0.10`, `Cloudy`: `0.30, 0.50, 0.20`, `Rainy`: `0.30, 0.25, 0.45`) in two ways: solving the linear system `(t(P) - diag(3))` with the third row replaced by `c(1, 1, 1)` (`pi_solve`), and normalizing the leading eigenvector of `t(P)` (`pi_eigen`). Print a tibble with `state`, `pi_solve`, `pi_eigen`, `pi_times_P` (`as.numeric(pi_solve %*% P)`), and `mean_return_days` (`1 / pi_solve`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that computes the stationary distribution of the 3 x 3 weather matrix P (Sunny: 0.70, 0.20, 0.10, Cloudy: 0.30, 0.50, 0.20, Rainy: 0.30, 0.25, 0.45) in two ways: solving the linear system (t(P) - diag(3)) with the third row replaced by c(1, 1, 1) (pi_solve), and normalizing the leading eigenvector of t(P) (pi_eigen). Print a tibble with state, pi_solve, pi_eigen, pi_times_P (as.numeric(pi_solve %*% P)), and mean_return_days (1 / pi_solve). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-1-answer
+#| echo: true
+states <- c("Sunny", "Cloudy", "Rainy")
+P <- matrix(
+  c(0.70, 0.20, 0.10, 0.30, 0.50, 0.20, 0.30, 0.25, 0.45),
+  nrow = 3,
+  byrow = TRUE,
+  dimnames = list(states, states)
+)
+
+sys_mat <- rbind((t(P) - diag(3))[1:2, ], c(1, 1, 1))
+pi_solve <- solve(sys_mat, c(0, 0, 1))
+eig_vec <- Re(eigen(t(P))$vectors[, 1])
+pi_eigen <- eig_vec / sum(eig_vec)
+
+tibble(
+  state = states,
+  pi_solve = pi_solve,
+  pi_eigen = pi_eigen,
+  pi_times_P = as.numeric(pi_solve %*% P),
+  mean_return_days = 1 / pi_solve
+)
+```
+
+###
+
+Both `solve()` and the left eigenvector (`eigen(t(P))` at eigenvalue `1`) yield the exact stationary probabilities `(0.500, 0.300, 0.200)`. Because long-run visit share $\pi_i$ is the reciprocal of expected return time $E(T_i \mid X_0 = i)$, Sunny days recur every `2.00` days on average, Cloudy days every `3.33` days, and Rainy days every `5.00` days.
+
+### Exercise 2
+
+A chain is *reversible* if it satisfies the *detailed balance* equations $\pi_i p_{ij} = \pi_j p_{ji}$ for every pair $(i, j)$, which strengthens global node balance ($\boldsymbol{\pi} P = \boldsymbol{\pi}$) to pairwise edge balance. Replace the code in that chunk to test detailed balance around the cycle `Sunny -> Cloudy -> Rainy -> Sunny` for the weather matrix `P`, printing `from`, `to`, `flow_forward` ($\pi_i p_{ij}$), `flow_reverse` ($\pi_j p_{ji}$), and `net_circulation` (`flow_forward - flow_reverse`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-2
+#| echo: false
+learnr2::question(
+  "Test detailed balance around the cycle Sunny -> Cloudy -> Rainy -> Sunny for the weather matrix P, printing from, to, flow_forward (pi_i * p_ij), flow_reverse (pi_j * p_ji), and net_circulation (flow_forward - flow_reverse). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-2-answer
+#| echo: true
+states <- c("Sunny", "Cloudy", "Rainy")
+P <- matrix(
+  c(0.70, 0.20, 0.10, 0.30, 0.50, 0.20, 0.30, 0.25, 0.45),
+  nrow = 3,
+  byrow = TRUE,
+  dimnames = list(states, states)
+)
+pi_w <- c(Sunny = 0.50, Cloudy = 0.30, Rainy = 0.20)
+
+tibble(
+  from = c("Sunny", "Cloudy", "Rainy"),
+  to = c("Cloudy", "Rainy", "Sunny")
+) |>
+  mutate(
+    flow_forward = map2_dbl(from, to, ~ pi_w[.x] * P[.x, .y]),
+    flow_reverse = map2_dbl(from, to, ~ pi_w[.y] * P[.y, .x]),
+    net_circulation = flow_forward - flow_reverse
+  )
+```
+
+###
+
+Every leg of `Sunny -> Cloudy -> Rainy -> Sunny` carries a `0.010` positive net probability current (`0.100` vs `0.090` and `0.060` vs `0.050`), proving this weather chain is *not* reversible even though total inflow equals total outflow at every state (`0.10 + 0.05 = 0.09 + 0.06` at Sunny).
+
+### Exercise 3
+
+Contrast that cyclic weather chain with the reversible `5`-state *Ehrenfest urn chain* on states `0` through `4` molecules in chamber A (`4` molecules total across two chambers, with `1` randomly chosen molecule switching chambers each step so $p_{k, k-1} = k / 4$ and $p_{k, k+1} = (4 - k) / 4$). Replace the code in that chunk to construct `P_ehr`, propose binomial weights `pi_ehr <- dbinom(0:4, size = 4, prob = 0.5)`, and check detailed balance across adjacent edges `k = 0` through `3` (`pi_k`, `flow_up`, `flow_down`, and `balanced`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-3
+#| echo: false
+learnr2::question(
+  "Construct the 5 x 5 Ehrenfest urn transition matrix P_ehr on states 0 through 4, propose binomial weights pi_ehr <- dbinom(0:4, size = 4, prob = 0.5), and check detailed balance across adjacent edges k = 0 through 3 (pi_k, flow_up, flow_down, and balanced). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-3-answer
+#| echo: true
+P_ehr <- matrix(0, nrow = 5, ncol = 5, dimnames = list(0:4, 0:4))
+for (k in 0:4) {
+  if (k > 0) P_ehr[k + 1, k] <- k / 4
+  if (k < 4) P_ehr[k + 1, k + 2] <- (4 - k) / 4
+}
+pi_ehr <- dbinom(0:4, size = 4, prob = 0.5)
+
+tibble(
+  k = 0:3,
+  pi_k = pi_ehr[1:4],
+  flow_up = pi_ehr[1:4] * P_ehr[cbind(1:4, 2:5)],
+  flow_down = pi_ehr[2:5] * P_ehr[cbind(2:5, 1:4)],
+  balanced = near(flow_up, flow_down)
+)
+```
+
+###
+
+Across every link `(k, k + 1)`, upward probability flow (`0.0625`, `0.1875`, `0.1875`, `0.0625`) equals downward flow identically, proving `Binomial(4, 0.5)` (`0.0625, 0.250, 0.375, 0.250, 0.0625`) is stationary without inverting a matrix. Physically, at equilibrium each of the `4` molecules is independently equally likely to sit in chamber A or chamber B.
+
+### Exercise 4
+
+Even though the Ehrenfest chain is irreducible and has a unique stationary distribution ($\pi_0 = 1/16 = 0.0625$), its transition graph is *bipartite* (even states only step to odd states and vice versa, giving period `2`). Replace the code in that chunk to compare `(P_ehr^n)[1, 1]` (`periodic_prob_0`, starting in state `0`) against its *lazy* aperiodic version `P_lazy <- 0.5 * diag(5) + 0.5 * P_ehr` (`lazy_prob_0`) across `step` values `1, 2, 3, 4, 10, 11, 20, 21`, alongside `stationary_target` (`0.0625`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-4
+#| echo: false
+learnr2::question(
+  "Compare (P_ehr^n)[1, 1] (periodic_prob_0, starting in state 0) against its lazy aperiodic version P_lazy <- 0.5 * diag(5) + 0.5 * P_ehr (lazy_prob_0) across step values 1, 2, 3, 4, 10, 11, 20, 21, alongside stationary_target (0.0625). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-4-answer
+#| echo: true
+P_ehr <- matrix(0, nrow = 5, ncol = 5, dimnames = list(0:4, 0:4))
+for (k in 0:4) {
+  if (k > 0) P_ehr[k + 1, k] <- k / 4
+  if (k < 4) P_ehr[k + 1, k + 2] <- (4 - k) / 4
+}
+P_lazy <- 0.5 * diag(5) + 0.5 * P_ehr
+mat_power <- function(M, n) Reduce(`%*%`, replicate(n, M, simplify = FALSE))
+
+tibble(step = c(1L, 2L, 3L, 4L, 10L, 11L, 20L, 21L)) |>
+  mutate(
+    periodic_prob_0 = map_dbl(step, ~ mat_power(P_ehr, .x)[1, 1]),
+    lazy_prob_0 = map_dbl(step, ~ mat_power(P_lazy, .x)[1, 1]),
+    stationary_target = 1 / 16
+  )
+```
+
+###
+
+Because parity flips on every step, `periodic_prob_0` oscillates forever between `0` on odd steps (`11`, `21`) and `2 * 0.0625 = 0.125` on even steps (`10`, `20`), never converging to `0.0625`! Staying in place with probability `0.5` destroys periodicity while keeping the exact same stationary equation $\boldsymbol{\pi} (\frac{1}{2}I + \frac{1}{2}P) = \boldsymbol{\pi}$, so `lazy_prob_0` converges smoothly to `0.0625` (`0.0633` at step `20`, `0.0631` at step `21`).
+
+### Exercise 5
+
+Turn now to *Google PageRank* on a `6`-page directed documentation site with pages `"Home"`, `"Docs"`, `"Tutorials"`, `"Guide"`, `"Blog"`, and `"PDF"`: `"Home"` links only to `"Docs"`, `"Docs"` links to `"Home"`, `"Tutorials"`, and `"PDF"`, `"Tutorials"` links to `"Home"`, `"Docs"`, and `"Blog"`, `"Guide"` links to `"Home"`, `"Tutorials"`, and `"Blog"`, `"Blog"` links to `"Home"` and `"Guide"`, and `"PDF"` has *no* outgoing links. Replace the code in that chunk to build the `6 x 6` adjacency matrix `A_web` and summarize `page`, `in_links` (`colSums(A_web)`), `out_links` (`rowSums(A_web)`), and `is_dangling` (`out_links == 0`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-5
+#| echo: false
+learnr2::question(
+  "Build the 6 x 6 directed adjacency matrix A_web for pages \"Home\", \"Docs\", \"Tutorials\", \"Guide\", \"Blog\", and \"PDF\" (\"Home\" -> \"Docs\"; \"Docs\" -> \"Home\", \"Tutorials\", \"PDF\"; \"Tutorials\" -> \"Home\", \"Docs\", \"Blog\"; \"Guide\" -> \"Home\", \"Tutorials\", \"Blog\"; \"Blog\" -> \"Home\", \"Guide\"; \"PDF\" -> none) and summarize page, in_links, out_links, and is_dangling. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-5-answer
+#| echo: true
+pages <- c("Home", "Docs", "Tutorials", "Guide", "Blog", "PDF")
+A_web <- matrix(0, nrow = 6, ncol = 6, dimnames = list(pages, pages))
+A_web["Home", "Docs"] <- 1
+A_web["Docs", c("Home", "Tutorials", "PDF")] <- 1
+A_web["Tutorials", c("Home", "Docs", "Blog")] <- 1
+A_web["Guide", c("Home", "Tutorials", "Blog")] <- 1
+A_web["Blog", c("Home", "Guide")] <- 1
+
+tibble(
+  page = pages,
+  in_links = colSums(A_web),
+  out_links = rowSums(A_web),
+  is_dangling = out_links == 0
+)
+```
+
+###
+
+`"Home"` leads raw incoming link count (`in_links = 4` vs `2` for `"Docs"`), while `"PDF"` is a *dangling node* (`out_links = 0`) representing a downloadable file with no outgoing hyperlinks. Raw hyperlink walking breaks down at dangling nodes unless we specify what a random surfer does upon reaching a dead end.
+
+### Exercise 6
+
+Contrast what happens after `50` steps starting from `"Home"` if a surfer reaching dead-end `"PDF"` stays trapped there (`P_trap["PDF", "PDF"] <- 1`) versus PageRank's dangling-node rule where reaching `"PDF"` jumps uniformly (`1 / 6`) to any of the `6` pages (`S_web`). Replace the code in that chunk to compute `P_trap^50` and `S_web^50` and print `page`, `trap_step_50`, and `dangling_fixed_50`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-6
+#| echo: false
+learnr2::question(
+  "Contrast what happens after 50 steps starting from \"Home\" if a surfer reaching dead-end \"PDF\" stays trapped there (P_trap[\"PDF\", \"PDF\"] <- 1) versus PageRank's dangling-node rule where reaching \"PDF\" jumps uniformly (1 / 6) to any of the 6 pages (S_web). Replace the code in that chunk to compute P_trap^50 and S_web^50 and print page, trap_step_50, and dangling_fixed_50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-6-answer
+#| echo: true
+pages <- c("Home", "Docs", "Tutorials", "Guide", "Blog", "PDF")
+A_web <- matrix(0, nrow = 6, ncol = 6, dimnames = list(pages, pages))
+A_web["Home", "Docs"] <- 1
+A_web["Docs", c("Home", "Tutorials", "PDF")] <- 1
+A_web["Tutorials", c("Home", "Docs", "Blog")] <- 1
+A_web["Guide", c("Home", "Tutorials", "Blog")] <- 1
+A_web["Blog", c("Home", "Guide")] <- 1
+
+out_deg <- rowSums(A_web)
+P_trap <- A_web / ifelse(out_deg == 0, 1, out_deg)
+P_trap[out_deg == 0, "PDF"] <- 1
+
+S_web <- A_web / ifelse(out_deg == 0, 1, out_deg)
+S_web[out_deg == 0, ] <- 1 / 6
+
+mat_power <- function(M, n) Reduce(`%*%`, replicate(n, M, simplify = FALSE))
+
+tibble(
+  page = pages,
+  trap_step_50 = mat_power(P_trap, 50)["Home", ],
+  dangling_fixed_50 = mat_power(S_web, 50)["Home", ]
+)
+```
+
+###
+
+Without a reset rule, dead-end `"PDF"` acts as an absorbing sink that captures `99.9%` (`0.999`) of surfers by step `50` and starves `"Home"` and `"Docs"` below `0.0003`! Replacing the zero row with `1 / 6` restores irreducibility on this subgraph (`0.317` at `"Docs"` and `0.246` at `"Home"`), though on the real web disconnected components and multi-page spider traps still require random teleportation at *every* step.
+
+### Exercise 7
+
+Build the full Google PageRank transition matrix $G = \alpha S + (1 - \alpha)\frac{1}{N}\mathbf{1}\mathbf{1}^T$ with damping factor `alpha <- 0.85` (meaning at each step the surfer follows an outgoing link with probability `0.85` and teleports uniformly to one of the `6` pages with probability `0.15`), solve $\boldsymbol{\pi} G = \boldsymbol{\pi}$ exactly via `solve()`, and sort the `6` pages in descending order of `pagerank` alongside `in_links` and `out_links`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-7
+#| echo: false
+learnr2::question(
+  "Build the Google PageRank transition matrix G_web <- 0.85 * S_web + 0.15 / 6, solve pi * G_web = pi exactly via solve(), and sort the 6 pages in descending order of pagerank alongside in_links and out_links. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-7-answer
+#| echo: true
+pages <- c("Home", "Docs", "Tutorials", "Guide", "Blog", "PDF")
+A_web <- matrix(0, nrow = 6, ncol = 6, dimnames = list(pages, pages))
+A_web["Home", "Docs"] <- 1
+A_web["Docs", c("Home", "Tutorials", "PDF")] <- 1
+A_web["Tutorials", c("Home", "Docs", "Blog")] <- 1
+A_web["Guide", c("Home", "Tutorials", "Blog")] <- 1
+A_web["Blog", c("Home", "Guide")] <- 1
+
+out_deg <- rowSums(A_web)
+S_web <- A_web / ifelse(out_deg == 0, 1, out_deg)
+S_web[out_deg == 0, ] <- 1 / 6
+
+G_web <- 0.85 * S_web + 0.15 / 6
+M_pr <- rbind((t(G_web) - diag(6))[1:5, ], rep(1, 6))
+pagerank <- solve(M_pr, c(rep(0, 5), 1))
+
+tibble(
+  page = pages,
+  in_links = colSums(A_web),
+  out_links = out_deg,
+  pagerank = pagerank
+) |>
+  arrange(desc(pagerank))
+```
+
+###
+
+Because every entry of `G_web` is at least `0.15 / 6 = 0.025 > 0`, `G_web` is strictly positive, guaranteeing both irreducibility and aperiodicity on *any* web graph! Notice two signature PageRank reversals relative to raw link counts: `"Docs"` (`0.288`, `2` in-links) outranks `"Home"` (`0.239`, `4` in-links) because `"Home"` sends its *entire* `0.85` link endorsement exclusively to `"Docs"`, and `"PDF"` (`0.124`, `1` in-link from #1 `"Docs"`) outranks `"Blog"` (`0.110`, `2` in-links from lower-ranked pages).
+
+### Exercise 8
+
+On billions of web pages, direct matrix inversion `solve()` is impossible, so Google computes PageRank by *power iteration* $\boldsymbol{\pi}_{t} = \boldsymbol{\pi}_{0} G^t$ starting from uniform $\boldsymbol{\pi}_0 = (1/6, \dots, 1/6)$. Replace the code in that chunk to track `docs_prob` (`(pi_0 %*% G_web^t)[2]`) and total $L_1$ error `l1_error` ($\sum_{j=1}^6 |\pi_{t, j} - \pi_j|$) across `step` values `0, 1, 2, 5, 10, 20, 40`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-8
+#| echo: false
+learnr2::question(
+  "Track power-iteration convergence from uniform pi_0 = rep(1 / 6, 6) by computing docs_prob ((pi_0 %*% G_web^t)[2]) and total L1 error l1_error (sum(abs(pi_t - pagerank))) across step values 0, 1, 2, 5, 10, 20, 40. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-8-answer
+#| echo: true
+pages <- c("Home", "Docs", "Tutorials", "Guide", "Blog", "PDF")
+A_web <- matrix(0, nrow = 6, ncol = 6, dimnames = list(pages, pages))
+A_web["Home", "Docs"] <- 1
+A_web["Docs", c("Home", "Tutorials", "PDF")] <- 1
+A_web["Tutorials", c("Home", "Docs", "Blog")] <- 1
+A_web["Guide", c("Home", "Tutorials", "Blog")] <- 1
+A_web["Blog", c("Home", "Guide")] <- 1
+
+out_deg <- rowSums(A_web)
+S_web <- A_web / ifelse(out_deg == 0, 1, out_deg)
+S_web[out_deg == 0, ] <- 1 / 6
+G_web <- 0.85 * S_web + 0.15 / 6
+pagerank <- solve(rbind((t(G_web) - diag(6))[1:5, ], rep(1, 6)), c(rep(0, 5), 1))
+mat_power <- function(M, n) {
+  if (n == 0) return(diag(nrow(M)))
+  Reduce(`%*%`, replicate(n, M, simplify = FALSE))
+}
+pi_init <- rep(1 / 6, 6)
+
+tibble(step = c(0L, 1L, 2L, 5L, 10L, 20L, 40L)) |>
+  mutate(
+    dist_t = map(step, ~ as.numeric(pi_init %*% mat_power(G_web, .x))),
+    docs_prob = map_dbl(dist_t, ~ .x[2]),
+    l1_error = map_dbl(dist_t, ~ sum(abs(.x - pagerank)))
+  ) |>
+  select(-dist_t)
+```
+
+###
+
+Because damping caps `G_web`'s second-largest eigenvalue magnitude by `alpha = 0.85`, total $L_1$ error across all six pages plunges from `0.387` at step `0` to `0.00436` in just `5` steps, `0.000178` in `10` steps, and `1.20e-12` by step `40`. Even at web scale, `40` to `50` sparse matrix-vector products reach machine-level ranking precision.
+
+### Exercise 9
+
+Examine how the damping factor `alpha` trades off pure uniform teleportation (`alpha = 0`) against pure link structure (`alpha -> 1`). Replace the code in that chunk to solve PageRank across `alpha` values `0.00, 0.50, 0.85, 0.95, 0.99` and print one column per page. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-9
+#| echo: false
+learnr2::question(
+  "Examine how the damping factor alpha trades off pure uniform teleportation (alpha = 0) against pure link structure (alpha -> 1). Replace the code in that chunk to solve PageRank across alpha values 0.00, 0.50, 0.85, 0.95, 0.99 and print one column per page. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-9-answer
+#| echo: true
+pages <- c("Home", "Docs", "Tutorials", "Guide", "Blog", "PDF")
+A_web <- matrix(0, nrow = 6, ncol = 6, dimnames = list(pages, pages))
+A_web["Home", "Docs"] <- 1
+A_web["Docs", c("Home", "Tutorials", "PDF")] <- 1
+A_web["Tutorials", c("Home", "Docs", "Blog")] <- 1
+A_web["Guide", c("Home", "Tutorials", "Blog")] <- 1
+A_web["Blog", c("Home", "Guide")] <- 1
+
+out_deg <- rowSums(A_web)
+S_web <- A_web / ifelse(out_deg == 0, 1, out_deg)
+S_web[out_deg == 0, ] <- 1 / 6
+
+solve_pr <- function(al) {
+  G_al <- al * S_web + (1 - al) / 6
+  pr <- solve(rbind((t(G_al) - diag(6))[1:5, ], rep(1, 6)), c(rep(0, 5), 1))
+  setNames(pr, pages)
+}
+
+tibble(alpha = c(0.00, 0.50, 0.85, 0.95, 0.99)) |>
+  mutate(pr = map(alpha, solve_pr)) |>
+  unnest_wider(pr)
+```
+
+###
+
+At `alpha = 0`, link topology is ignored and every page ties at `1/6 = 0.167`, whereas raising `alpha` from `0.50` to `0.99` widens the lead of `"Docs"` over `"Guide"` from `0.227` vs `0.130` (`1.75`x) to `0.315` vs `0.0694` (`4.54`x). Google's classic `alpha = 0.85` (an average of `1 / 0.15 = 6.67` consecutive clicks per random jump) preserves sharp link differentiation while keeping power iteration fast and resistant to spider traps.
+
+### Exercise 10
+
+Verify the ergodic theorem—that a single long Markov trajectory spends fraction $\pi_i$ of its steps in state $i$—by simulating a random surfer. Replace the code in that chunk so that with random seed `1`, a surfer starts at `"Home"` and takes `25,000` steps governed by `G_web` (`alpha = 0.85`), comparing `exact_pagerank`, `sim_visit_share`, and `abs_diff` sorted by `exact_pagerank`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-10
+#| echo: false
+learnr2::question(
+  "Verify the ergodic theorem by simulating a random surfer. Replace the code in that chunk so that with random seed 1, a surfer starts at \"Home\" and takes 25,000 steps governed by G_web (alpha = 0.85), comparing exact_pagerank, sim_visit_share, and abs_diff sorted by exact_pagerank. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-10-answer
+#| echo: true
+set.seed(1)
+pages <- c("Home", "Docs", "Tutorials", "Guide", "Blog", "PDF")
+A_web <- matrix(0, nrow = 6, ncol = 6, dimnames = list(pages, pages))
+A_web["Home", "Docs"] <- 1
+A_web["Docs", c("Home", "Tutorials", "PDF")] <- 1
+A_web["Tutorials", c("Home", "Docs", "Blog")] <- 1
+A_web["Guide", c("Home", "Tutorials", "Blog")] <- 1
+A_web["Blog", c("Home", "Guide")] <- 1
+
+out_deg <- rowSums(A_web)
+S_web <- A_web / ifelse(out_deg == 0, 1, out_deg)
+S_web[out_deg == 0, ] <- 1 / 6
+G_web <- 0.85 * S_web + 0.15 / 6
+pagerank <- solve(rbind((t(G_web) - diag(6))[1:5, ], rep(1, 6)), c(rep(0, 5), 1))
+
+n_steps <- 25000L
+visits <- integer(n_steps)
+cur <- 1L
+for (t in seq_len(n_steps)) {
+  cur <- sample.int(6L, 1L, prob = G_web[cur, ])
+  visits[t] <- cur
+}
+
+tibble(
+  page = pages,
+  exact_pagerank = pagerank,
+  sim_visit_share = tabulate(visits, nbins = 6L) / n_steps,
+  abs_diff = abs(sim_visit_share - exact_pagerank)
+) |>
+  arrange(desc(exact_pagerank))
+```
+
+###
+
+One continuous `25,000`-click walk reproduces every exact stationary PageRank within `0.00221`—visiting `"Docs"` `28.7%` of the time (`0.288` exact), `"Home"` `23.9%` (`0.239` exact), and `"Guide"` `8.95%` (`0.0895` exact). Notice the distinction between two perspectives that agree for irreducible aperiodic chains: $G^t$ tracks state probabilities across *many* surfers at fixed step $t$, whereas `sim_visit_share` averages *one* surfer across time $t = 1, \dots, 25,000$.
+
+### Exercise 11
+
+Build a rough plot comparing simulated surfer visit shares against exact PageRank across the `6` pages before polishing the final figure. Keep random seed `1` with `25,000` steps at `alpha = 0.85`, order `page` from highest to lowest `exact_pagerank`, and plot `sim_visit_share` as columns overlaid with points for `exact_pagerank`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-11
+#| echo: false
+learnr2::question(
+  "Build a rough plot comparing simulated surfer visit shares against exact PageRank across the 6 pages before polishing the final figure. Keep random seed 1 with 25,000 steps at alpha = 0.85, order page from highest to lowest exact_pagerank, and plot sim_visit_share as columns overlaid with points for exact_pagerank. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-11-answer
+#| echo: true
+#| fig-alt: "Bar and point chart of long-run visit shares across the 6 web pages ordered from Docs down to Guide for 25,000 simulated random-surfer steps at alpha = 0.85, overlaid with black exact PageRank points. Docs leads at 0.288 followed by Home at 0.239, Tutorials at 0.149, PDF at 0.124, Blog at 0.110, and Guide at 0.090, with every bar sitting directly on its exact theoretical point."
+set.seed(1)
+pages <- c("Home", "Docs", "Tutorials", "Guide", "Blog", "PDF")
+A_web <- matrix(0, nrow = 6, ncol = 6, dimnames = list(pages, pages))
+A_web["Home", "Docs"] <- 1
+A_web["Docs", c("Home", "Tutorials", "PDF")] <- 1
+A_web["Tutorials", c("Home", "Docs", "Blog")] <- 1
+A_web["Guide", c("Home", "Tutorials", "Blog")] <- 1
+A_web["Blog", c("Home", "Guide")] <- 1
+
+out_deg <- rowSums(A_web)
+S_web <- A_web / ifelse(out_deg == 0, 1, out_deg)
+S_web[out_deg == 0, ] <- 1 / 6
+G_web <- 0.85 * S_web + 0.15 / 6
+pagerank <- solve(rbind((t(G_web) - diag(6))[1:5, ], rep(1, 6)), c(rep(0, 5), 1))
+
+n_steps <- 25000L
+visits <- integer(n_steps)
+cur <- 1L
+for (t in seq_len(n_steps)) {
+  cur <- sample.int(6L, 1L, prob = G_web[cur, ])
+  visits[t] <- cur
+}
+
+tibble(
+  page = fct_reorder(pages, pagerank, .desc = TRUE),
+  sim_visit_share = tabulate(visits, nbins = 6L) / n_steps,
+  exact_pagerank = pagerank
+) |>
+  ggplot(aes(x = page, y = sim_visit_share)) +
+  geom_col(fill = "steelblue", alpha = 0.7) +
+  geom_point(aes(y = exact_pagerank), size = 3)
+```
+
+###
+
+Every simulated bar lands almost indistinguishably on its exact eigenvector dot, stepping cleanly down from `"Docs"` (`28.8%`) and `"Home"` (`23.9%`) well above the `16.7%` uniform baseline to `"Tutorials"` (`14.9%`), `"PDF"` (`12.4%`), `"Blog"` (`11.0%`), and `"Guide"` (`9.0%`).
+
+### Exercise 12
+
+Polish that `6`-page Google PageRank chart into a finished graphic. Keep random seed `1` and `25,000` surfer steps at `alpha = 0.85`, annotate each x-axis page label with its incoming link structure (`"Docs\n(2 in-links)"`, `"Home\n(4 in-links)"`, `"Tutorials\n(2 in-links)"`, `"PDF\n(1 in-link, dangling)"`, `"Blog\n(2 in-links)"`, `"Guide\n(1 in-link)"`), add a dashed horizontal baseline at `1 / 6` (`16.7%` uniform teleportation), format the y-axis as percentages, include a clean top legend distinguishing simulated bars from exact PageRank points, apply `theme_minimal()`, and add a title, takeaway subtitle citing `"Docs"` (`28.8%`) versus `"Home"` (`23.9%`), readable axis labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-12
+#| echo: false
+learnr2::question(
+  "Polish that 6-page Google PageRank chart into a finished graphic. Keep random seed 1 and 25,000 surfer steps at alpha = 0.85, annotate each x-axis page label with its incoming link structure, add a dashed horizontal baseline at 1 / 6 (16.7%), format the y-axis as percentages, include a clean top legend distinguishing simulated bars from exact PageRank points, apply theme_minimal(), and add a title, takeaway subtitle citing Docs (28.8%) versus Home (23.9%), readable axis labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: stationary-distributions-periodicity-and-google-pagerank-12-answer
+#| echo: true
+#| fig-alt: "Bar and point chart of Google PageRank long-run visit shares (0% to 30%) across 6 web pages labeled with their incoming link counts, comparing 25,000 simulated surfer steps in blue bars against exact stationary PageRank (alpha = 0.85) in red points, with a gray dashed uniform baseline at 16.7%. Docs (2 in-links) leads at 28.8% exact (28.7% simulated) ahead of Home (4 in-links) at 23.9%, followed by Tutorials at 14.9%, dangling PDF (1 in-link) at 12.4%, Blog (2 in-links) at 11.0%, and Guide (1 in-link) at 9.0%."
+set.seed(1)
+pages <- c("Home", "Docs", "Tutorials", "Guide", "Blog", "PDF")
+A_web <- matrix(0, nrow = 6, ncol = 6, dimnames = list(pages, pages))
+A_web["Home", "Docs"] <- 1
+A_web["Docs", c("Home", "Tutorials", "PDF")] <- 1
+A_web["Tutorials", c("Home", "Docs", "Blog")] <- 1
+A_web["Guide", c("Home", "Tutorials", "Blog")] <- 1
+A_web["Blog", c("Home", "Guide")] <- 1
+
+out_deg <- rowSums(A_web)
+S_web <- A_web / ifelse(out_deg == 0, 1, out_deg)
+S_web[out_deg == 0, ] <- 1 / 6
+G_web <- 0.85 * S_web + 0.15 / 6
+pagerank <- solve(rbind((t(G_web) - diag(6))[1:5, ], rep(1, 6)), c(rep(0, 5), 1))
+names(pagerank) <- pages
+
+n_steps <- 25000L
+visits <- integer(n_steps)
+cur <- 1L
+for (t in seq_len(n_steps)) {
+  cur <- sample.int(6L, 1L, prob = G_web[cur, ])
+  visits[t] <- cur
+}
+
+page_labels <- c(
+  Docs = "Docs\n(2 in-links)",
+  Home = "Home\n(4 in-links)",
+  Tutorials = "Tutorials\n(2 in-links)",
+  PDF = "PDF\n(1 in-link, dangling)",
+  Blog = "Blog\n(2 in-links)",
+  Guide = "Guide\n(1 in-link)"
+)
+
+tibble(
+  page = fct_reorder(page_labels[pages], pagerank, .desc = TRUE),
+  sim_visit_share = tabulate(visits, nbins = 6L) / n_steps,
+  exact_pagerank = pagerank
+) |>
+  ggplot(aes(x = page, y = sim_visit_share)) +
+  geom_hline(yintercept = 1 / 6, linetype = "dashed", color = "gray55") +
+  geom_col(aes(fill = "Simulated Surfer (25,000 Steps)"), width = 0.62, alpha = 0.85) +
+  geom_point(aes(y = exact_pagerank, color = "Exact PageRank (alpha = 0.85)"), size = 3.2) +
+  scale_y_continuous(labels = label_percent()) +
+  scale_fill_manual(name = NULL, values = c("Simulated Surfer (25,000 Steps)" = "#2b6cb0")) +
+  scale_color_manual(name = NULL, values = c("Exact PageRank (alpha = 0.85)" = "#c53030")) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Google PageRank Across a 6-Page Web Graph (alpha = 0.85)",
+    subtitle = "Docs (28.8%, 2 in-links) outranks Home (23.9%, 4 in-links) via Home's undivided endorsement",
+    x = "Web Page and Incoming Link Structure",
+    y = "Long-Run Visit Share",
+    caption = "Source: Exact stationary distribution vs 25,000 simulated surfer steps (seed = 1, dashed line = 16.7% uniform)"
+  )
+```
+
+###
+
+PageRank defines importance recursively—a page ranks high when authoritative pages link to it with few competing out-links—and turning the web into an irreducible, aperiodic Markov chain guarantees that one unique stationary vector solves that circular definition.
+
+## Summary
+
+This tutorial covered Chapter 11: Markov Chains from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how transition matrices and Chapman-Kolmogorov powers propagate multi-step probabilities, why tiny house edges crush high-stakes survival in Gambler's Ruin and absorbing chains, and how irreducibility, aperiodicity, and stationary distributions power Google PageRank.
+
+For deeper mathematical background on spectral convergence rates of Markov chains and the linear algebra of web ranking, read David Austin's American Mathematical Society feature column [*How Google Finds Your Needle in the Web's Haystack*](https://www.ams.org/publicoutreach/feature-column/fcarc-pagerank) and Persi Diaconis's 2009 survey [*The Markov Chain Monte Carlo Revolution*](https://doi.org/10.1090/S0273-0979-08-01238-X) in the *Bulletin of the American Mathematical Society*.
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/markov-chains/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs exact Gambler's Ruin survival curves (`50.0%` fair vs `1.8%` at `p = 0.48` on a `\$100` table) with a `6`-page Google PageRank stationary distribution verified across `25,000` simulated random-surfer steps.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/markov-chains/`.
+
+###
+
+Chapter 12 ("Markov Chain Monte Carlo") flips the stationary-distribution problem on its head: instead of solving $\boldsymbol{\pi} P = \boldsymbol{\pi}$ for a given transition matrix $P$, Metropolis-Hastings and Gibbs samplers *construct* a reversible Markov chain whose stationary distribution matches a target distribution $\boldsymbol{\pi}$ that is otherwise intractable to normalize or sample directly.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "markov-chains")
+```

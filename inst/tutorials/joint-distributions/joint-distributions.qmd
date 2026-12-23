@@ -572,7 +572,7 @@ Two separate contour hills sit in the lower-left (`eruptions` near `2.0` min, `w
 
 ### Exercise 12
 
-Polish that Old Faithful joint plot into a finished graphic. Keep `geom_density_2d()` contours and colored regime points, add a dashed overall linear trend line and black diamond markers at the two regime conditional centroids `(mean(eruptions), mean(waiting))`, place the legend on top with `theme_minimal()`, and include a title, a subtitle citing `r = 0.901` and the `54.5` min vs `80.0` min conditional mean waits, readable axis labels with units, and a source caption. Render.
+Polish that Old Faithful joint plot into a finished graphic. Keep `geom_density_2d()` contours and colored regime points, add a dashed overall linear trend line and black diamond markers at the two regime conditional centroids `(mean(eruptions), mean(waiting))`, place the legend on top with `theme_minimal()`, and include a title, a subtitle citing $r = 0.901$ and the `54.5` min vs `80.0` min conditional mean waits, readable axis labels with units, and a source caption. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 

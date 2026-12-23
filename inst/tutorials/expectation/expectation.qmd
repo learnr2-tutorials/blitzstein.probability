@@ -391,7 +391,7 @@ tibble(r = c(1L, 2L, 4L, 8L)) |>
 
 ###
 
-Like `dgeom()`, R's `dnbinom(x, size = r, prob = p)` counts *failures* (`3, 6, 12, 24` on average for `r = 1, 2, 4, 8`), while total trials add the `r` successes themselves (`4, 8, 16, 32`). Summing `r` independent `Geom(0.25)` failure counts reproduces `dnbinom_mean` within `0.10` across all four rows (`3.04`, `5.94`, `12.0`, `24.1`).
+Like `dgeom()`, R's `dnbinom(x, size = r, prob = p)` counts *failures* (`3, 6, 12, 24` on average for $r = 1, 2, 4, 8$), while total trials add the `r` successes themselves (`4, 8, 16, 32`). Summing `r` independent `Geom(0.25)` failure counts reproduces `dnbinom_mean` within `0.10` across all four rows (`3.04`, `5.94`, `12.0`, `24.1`).
 
 ### Exercise 9
 
@@ -717,7 +717,7 @@ Binomial variance traces a symmetric parabola $40 p (1 - p)$ peaking at `p = 0.5
 
 ### Exercise 4
 
-Check how waiting-time variance behaves for $X \sim \text{NBin}(r, p)$ (`r = 3` target successes), where $r$ independent $\text{Geom}(p)$ failure counts each contribute variance $(1 - p) / p^2$. Replace the code in that chunk so that with random seed `1` across `p` in `0.50, 0.25, 0.10, 0.05`, it computes `exact_mean` ($3(1 - p) / p$), `exact_var` ($3(1 - p) / p^2$), `exact_sd`, `sim_var` (`var(rnbinom(20000, size = 3, prob = p))`), and the dispersion ratio `var_to_mean` (`exact_var / exact_mean`). Render.
+Check how waiting-time variance behaves for $X \sim \text{NBin}(r, p)$ ($r = 3$ target successes), where $r$ independent $\text{Geom}(p)$ failure counts each contribute variance $(1 - p) / p^2$. Replace the code in that chunk so that with random seed `1` across `p` in `0.50, 0.25, 0.10, 0.05`, it computes `exact_mean` ($3(1 - p) / p$), `exact_var` ($3(1 - p) / p^2$), `exact_sd`, `sim_var` (`var(rnbinom(20000, size = 3, prob = p))`), and the dispersion ratio `var_to_mean` (`exact_var / exact_mean`). Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 

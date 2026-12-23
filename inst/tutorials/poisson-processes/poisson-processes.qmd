@@ -1,0 +1,1337 @@
+---
+title: "Poisson Processes"
+subtitle: "Exponential interarrivals, Gamma arrival times, conditional Uniformity, the bus inspection paradox, superposition, thinning, and spatial points."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 13
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers Chapter 13: Poisson Processes from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You will learn how Poisson counts connect to Exponential interarrival gaps, Gamma arrival times, conditional Uniform order statistics, and the bus inspection paradox, and how superposition, thinning, nonhomogeneous rates, and two-dimensional spatial point processes compare against real earthquake locations.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `poisson-processes`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Poisson Processes"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named poisson-processes. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Poisson Processes\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+A one-dimensional Poisson process of rate $\lambda > 0$ tracks random events over continuous time $[0, \infty)$ under two defining conditions: the count of arrivals in any interval of length $t$ follows $\text{Pois}(\lambda t)$, and counts across disjoint intervals are mutually independent.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Attaching **tidyverse** loads **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[purrr](https://purrr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** for simulating arrival streams and plotting waiting-time densities with **scales** axis labels, while base R's **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** and **[datasets](https://stat.ethz.ch/R-manual/R-devel/library/datasets/html/00Index.html)** packages supply exact distribution functions and the Fiji earthquake catalog.
+
+## Arrivals, interarrivals, conditional Uniformity, and the inspection paradox
+
+Counting discrete events in fixed windows and measuring continuous waiting times between events are two views of the exact same random process. Connecting them reveals why arrival timestamps conditioned on the window count behave like sorted Uniform draws and why a passenger walking up to a bus stop catches an unusually long gap.
+
+### Exercise 1
+
+Model an emergency-dispatch line receiving calls as a Poisson process of rate $\lambda = 3$ calls per hour, so $N(t) \sim \text{Pois}(3t)$ on any window of length $t$ hours. Add a chunk to `analysis.qmd` that builds a tibble across `hours` in `0.25, 0.5, 1, 2, 4` showing `mean_calls` ($3t$), `sd_calls` ($\sqrt{3t}$), `prob_zero` ($P(N(t) = 0)$), and `prob_at_least_3` ($P(N(t) \ge 3)$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-1
+#| echo: false
+learnr2::question(
+  "Model an emergency-dispatch line receiving calls as a Poisson process of rate lambda = 3 calls per hour, so N(t) ~ Pois(3t) on any window of length t hours. Add a chunk to analysis.qmd that builds a tibble across hours in 0.25, 0.5, 1, 2, 4 showing mean_calls (3t), sd_calls (sqrt(3t)), prob_zero (P(N(t) = 0)), and prob_at_least_3 (P(N(t) >= 3)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-1-answer
+#| echo: true
+tibble(hours = c(0.25, 0.5, 1, 2, 4)) |>
+  mutate(
+    mean_calls = 3 * hours,
+    sd_calls = sqrt(3 * hours),
+    prob_zero = dpois(0, lambda = 3 * hours),
+    prob_at_least_3 = 1 - ppois(2, lambda = 3 * hours)
+  )
+```
+
+###
+
+Doubling the observation window doubles `mean_calls` linearly (`0.75` at `15` minutes up to `12` over `4` hours) while `sd_calls` grows with $\sqrt{t}$ (`0.866` to `3.46`), so relative spread `sd_calls / mean_calls` shrinks on longer windows. Meanwhile `prob_zero` ($e^{-3t}$) drops exponentially from `0.472` on a quarter-hour to `0.0498` on `1` hour and `0.00000614` on `4` hours.
+
+### Exercise 2
+
+Test independent increments on disjoint intervals against overlapping cumulative counts at rate $\lambda = 3$ per hour. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` independent counts `n_0_1` on $[0, 1]$ (`Pois(3)`) and `n_1_3` on $(1, 3]$ (`Pois(6)`), forms the cumulative `3`-hour total `n_0_3 = n_0_1 + n_1_3`, and summarizes `cor_disjoint`, `cov_overlapping`, `exact_cov` ($\lambda \min(1, 3) = 3$), `cor_overlapping`, and `exact_cor` ($\sqrt{1 / 3}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-2
+#| echo: false
+learnr2::question(
+  "Test independent increments on disjoint intervals against overlapping cumulative counts at rate lambda = 3 per hour. Replace the code in that chunk so that with random seed 1, it simulates 20,000 independent counts n_0_1 on [0, 1] (Pois(3)) and n_1_3 on (1, 3] (Pois(6)), forms the cumulative 3-hour total n_0_3 = n_0_1 + n_1_3, and summarizes cor_disjoint, cov_overlapping, exact_cov (3), cor_overlapping, and exact_cor (sqrt(1 / 3)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-2-answer
+#| echo: true
+set.seed(1)
+tibble(
+  n_0_1 = rpois(20000, lambda = 3 * 1),
+  n_1_3 = rpois(20000, lambda = 3 * 2)
+) |>
+  mutate(n_0_3 = n_0_1 + n_1_3) |>
+  summarize(
+    cor_disjoint = cor(n_0_1, n_1_3),
+    cov_overlapping = cov(n_0_1, n_0_3),
+    exact_cov = 3 * 1,
+    cor_overlapping = cor(n_0_1, n_0_3),
+    exact_cor = sqrt(1 / 3)
+  )
+```
+
+###
+
+Disjoint intervals $[0, 1]$ and $(1, 3]$ show virtually zero correlation (`0.00568`), whereas $[0, 1]$ and $[0, 3]$ share the first hour's arrivals so $\text{Cov}(N(s), N(t)) = \lambda \min(s, t)$ lands at `3.04` (exact `3`). Dividing by $\sqrt{3 \cdot 9}$ gives a correlation of $\sqrt{s / t} = \sqrt{1/3} \approx 0.577$ (`0.584` simulated), which depends only on the time ratio $s / t$ and not on the rate $\lambda$.
+
+### Exercise 3
+
+Verify the count-time duality $\{T_n > t\} \iff \{N(t) < n\}$ linking the $n$th arrival time $T_n \sim \text{Gamma}(n, \lambda)$ to discrete Poisson counts on $[0, t]$. Replace the code in that chunk with a tibble for `n = 1` through `6` at rate $\lambda = 3$ and cutoff $t = 1.5$ hours showing `gamma_tail` (`1 - pgamma(1.5, shape = n, rate = 3)`), `poisson_lt_n` (`ppois(n - 1, lambda = 3 * 1.5)`), `abs_diff`, `mean_wait` ($n / 3$), and `sd_wait` ($\sqrt{n} / 3$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-3
+#| echo: false
+learnr2::question(
+  "Verify the count-time duality {T_n > t} <=> {N(t) < n} linking the nth arrival time T_n ~ Gamma(n, lambda) to discrete Poisson counts on [0, t]. Replace the code in that chunk with a tibble for n = 1 through 6 at rate lambda = 3 and cutoff t = 1.5 hours showing gamma_tail (1 - pgamma(1.5, shape = n, rate = 3)), poisson_lt_n (ppois(n - 1, lambda = 3 * 1.5)), abs_diff, mean_wait (n / 3), and sd_wait (sqrt(n) / 3). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-3-answer
+#| echo: true
+tibble(n = 1:6) |>
+  mutate(
+    gamma_tail = 1 - pgamma(1.5, shape = n, rate = 3),
+    poisson_lt_n = ppois(n - 1, lambda = 3 * 1.5),
+    abs_diff = abs(gamma_tail - poisson_lt_n),
+    mean_wait = n / 3,
+    sd_wait = sqrt(n) / 3
+  )
+```
+
+###
+
+Waiting past `1.5` hours for the $n$th call is the exact same event as observing at most `n - 1` calls by hour `1.5`, so `gamma_tail` and `poisson_lt_n` match to machine precision (`0.0111` at `n = 1`, `0.174` at `n = 3`, `0.703` at `n = 6`, with `abs_diff <= 5.55e-17`). At `n = 1`, $\text{Gamma}(1, 3)$ reduces to $\text{Expo}(3)$ with `mean_wait` and `sd_wait` both equal to `0.333` hours (`20` minutes).
+
+### Exercise 4
+
+Construct the Poisson count distribution on a `2`-hour window directly from i.i.d. $\text{Expo}(3)$ interarrival gaps. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` windows by counting how many cumulative `rexp(25, rate = 3)` arrival times fall at or below `2` hours, computes `sim_prob`, `exact_prob` (`dpois(calls, lambda = 6)`), and `abs_diff`, and filters to `calls` in `0, 2, 4, 6, 8, 10, 12`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-4
+#| echo: false
+learnr2::question(
+  "Construct the Poisson count distribution on a 2-hour window directly from i.i.d. Expo(3) interarrival gaps. Replace the code in that chunk so that with random seed 1, it simulates 20,000 windows by counting how many cumulative rexp(25, rate = 3) arrival times fall at or below 2 hours, computes sim_prob, exact_prob (dpois(calls, lambda = 6)), and abs_diff, and filters to calls in 0, 2, 4, 6, 8, 10, 12. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-4-answer
+#| echo: true
+set.seed(1)
+tibble(
+  calls = replicate(20000, sum(cumsum(rexp(25, rate = 3)) <= 2))
+) |>
+  count(calls, name = "windows") |>
+  mutate(
+    sim_prob = windows / sum(windows),
+    exact_prob = dpois(calls, lambda = 3 * 2),
+    abs_diff = abs(sim_prob - exact_prob)
+  ) |>
+  filter(calls %in% c(0, 2, 4, 6, 8, 10, 12))
+```
+
+###
+
+Accumulating memoryless $\text{Expo}(3)$ gaps reproduces the entire $\text{Pois}(6)$ PMF within `0.00215` across every count, peaking at `calls = 6` (`0.159` simulated vs `0.161` exact) and matching the rare `0`-call tail (`0.0027` vs `0.00248`). Drawing `25` gaps per `2`-hour window is safe here because $P(\text{Pois}(6) \ge 25) \approx 1.5 \times 10^{-8}$.
+
+### Exercise 5
+
+Contrast the memorylessness of the first arrival $T_1 \sim \text{Expo}(3)$ with the conditional remaining wait for the third arrival $T_3 \sim \text{Gamma}(3, 3)$ after `0.5` hours have elapsed without $T_n$ occurring yet. Replace the code in that chunk so that with random seed `1`, it draws `30,000` values of `t1` (`rexp(30000, rate = 3)`) and `t3` (`rgamma(30000, shape = 3, rate = 3)`) and summarizes `mean_t1`, `excess_t1` (`mean(t1[t1 > 0.5] - 0.5)`), `mean_t3`, `excess_t3` (`mean(t3[t3 > 0.5] - 0.5)`), and `exact_excess_t3` (`sum(dpois(0:2, 1.5) * (3 - 0:2) / 3) / ppois(2, 1.5)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-5
+#| echo: false
+learnr2::question(
+  "Contrast the memorylessness of the first arrival T_1 ~ Expo(3) with the conditional remaining wait for the third arrival T_3 ~ Gamma(3, 3) after 0.5 hours have elapsed without T_n occurring yet. Replace the code in that chunk so that with random seed 1, it draws 30,000 values of t1 (rexp(30000, rate = 3)) and t3 (rgamma(30000, shape = 3, rate = 3)) and summarizes mean_t1, excess_t1 (mean(t1[t1 > 0.5] - 0.5)), mean_t3, excess_t3 (mean(t3[t3 > 0.5] - 0.5)), and exact_excess_t3 (sum(dpois(0:2, 1.5) * (3 - 0:2) / 3) / ppois(2, 1.5)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-5-answer
+#| echo: true
+set.seed(1)
+tibble(
+  t1 = rexp(30000, rate = 3),
+  t3 = rgamma(30000, shape = 3, rate = 3)
+) |>
+  summarize(
+    mean_t1 = mean(t1),
+    excess_t1 = mean(t1[t1 > 0.5] - 0.5),
+    mean_t3 = mean(t3),
+    excess_t3 = mean(t3[t3 > 0.5] - 0.5),
+    exact_excess_t3 = sum(dpois(0:2, 1.5) * (3 - 0:2) / 3) / ppois(2, 1.5)
+  )
+```
+
+###
+
+Knowing $T_1 > 0.5$ means zero calls arrived by hour `0.5`, so memorylessness resets `excess_t1` right back to `0.332` hours (`1/3` exact, matching `mean_t1 = 0.331`). By contrast, $T_3 > 0.5$ allows `0`, `1`, or `2` calls to have already arrived on $[0, 0.5]$, shrinking the remaining wait for the third call from `mean_t3 = 1.00` hour down to `0.656` hours (`0.655` exact).
+
+### Exercise 6
+
+Now condition on the exact count in a window: given $N(2) = 1$ arrival during $[0, 2]$, check where that single arrival $T_1$ lands under two different rates (`0.5` and `2.0` calls/hr). Replace the code in that chunk so that with random seed `1`, it simulates `30,000` pairs of $\text{Expo}(\lambda)$ gaps (`g1` and `g2`) for each `rate` in `0.5, 2.0`, keeps windows where `g1 <= 2` and `g1 + g2 > 2` (exactly one arrival in `[0, 2]`), and reports `kept_windows`, `mean_arrival`, `sd_arrival`, `share_first_half` (`mean(t1 <= 1)`), `exact_mean` (`1`), and `exact_sd` (`2 / sqrt(12)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-6
+#| echo: false
+learnr2::question(
+  "Now condition on the exact count in a window: given N(2) = 1 arrival during [0, 2], check where that single arrival T_1 lands under two different rates (0.5 and 2.0 calls/hr). Replace the code in that chunk so that with random seed 1, it simulates 30,000 pairs of Expo(lambda) gaps (g1 and g2) for each rate in 0.5, 2.0, keeps windows where g1 <= 2 and g1 + g2 > 2, and reports kept_windows, mean_arrival, sd_arrival, share_first_half (mean(t1 <= 1)), exact_mean (1), and exact_sd (2 / sqrt(12)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-6-answer
+#| echo: true
+set.seed(1)
+tibble(rate = c(0.5, 2.0)) |>
+  mutate(
+    summary = map(rate, \(lam) {
+      g1 <- rexp(30000, rate = lam)
+      g2 <- rexp(30000, rate = lam)
+      t1 <- g1[g1 <= 2 & (g1 + g2) > 2]
+      tibble(
+        kept_windows = length(t1),
+        mean_arrival = mean(t1),
+        sd_arrival = sd(t1),
+        share_first_half = mean(t1 <= 1)
+      )
+    })
+  ) |>
+  unnest(summary) |>
+  mutate(exact_mean = 1, exact_sd = 2 / sqrt(12))
+```
+
+###
+
+Quadrupling $\lambda$ from `0.5` to `2.0` changes how often $N(2) = 1$ happens (`11,037` vs `2,248` kept windows), yet once $N(2) = 1$ is given, $\lambda$ cancels out completely and $T_1 \mid (N(2) = 1) \sim \text{Unif}(0, 2)$ in both rows (`mean_arrival` of `0.995` and `1.02` vs `1`, `sd_arrival` of `0.576` and `0.585` vs `0.577`, and `share_first_half` near `0.500`). Intuitively, a constant arrival intensity treats every instant inside $[0, 2]$ equally.
+
+### Exercise 7
+
+Extend conditional Uniformity to multiple arrivals: given $N(4) = 4$ arrivals on $[0, 4]$ at rate $\lambda = 1$, test whether $(T_1, T_2, T_3, T_4)$ match the order statistics of `4` i.i.d. $\text{Unif}(0, 4)$ draws. Replace the code in that chunk so that with random seed `1`, it simulates `25,000` five-arrival paths (`cumsum(rexp(5, rate = 1))`), filters to paths with `T4 <= 4` and `T5 > 4`, and compares `kept_windows`, `sim_mean`, `exact_mean` ($4j / 5$), `sim_sd`, and `exact_sd` ($4 \sqrt{j(5 - j) / (5^2 \cdot 6)}$) across `T1` through `T4`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-7
+#| echo: false
+learnr2::question(
+  "Extend conditional Uniformity to multiple arrivals: given N(4) = 4 arrivals on [0, 4] at rate lambda = 1, test whether (T_1, T_2, T_3, T_4) match the order statistics of 4 i.i.d. Unif(0, 4) draws. Replace the code in that chunk so that with random seed 1, it simulates 25,000 five-arrival paths (cumsum(rexp(5, rate = 1))), filters to paths with T4 <= 4 and T5 > 4, and compares kept_windows, sim_mean, exact_mean (4j / 5), sim_sd, and exact_sd (4 * sqrt(j * (5 - j) / (5^2 * 6))) across T1 through T4. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-7-answer
+#| echo: true
+set.seed(1)
+replicate(25000, cumsum(rexp(5, rate = 1))) |>
+  t() |>
+  as_tibble(.name_repair = ~ paste0("T", 1:5)) |>
+  filter(T4 <= 4, T5 > 4) |>
+  select(T1:T4) |>
+  pivot_longer(everything(), names_to = "arrival", values_to = "time") |>
+  summarize(
+    kept_windows = n(),
+    sim_mean = mean(time),
+    sim_sd = sd(time),
+    .by = arrival
+  ) |>
+  mutate(
+    j = row_number(),
+    exact_mean = 4 * j / 5,
+    exact_sd = 4 * sqrt(j * (5 - j) / (5^2 * 6))
+  ) |>
+  select(arrival, kept_windows, sim_mean, exact_mean, sim_sd, exact_sd)
+```
+
+###
+
+Across the `4,806` paths with $N(4) = 4$, the conditional arrival times split `[0, 4]` into five equal average segments at `0.800`, `1.59`, `2.42`, and `3.19` (matching $4j / 5 = 0.8, 1.6, 2.4, 3.2$), with larger spread on the middle arrivals `T2` and `T3` (`0.803` and `0.801`) than on `T1` and `T4` (`0.650` and `0.666`). This gives a fast two-step simulation method for any interval $[0, t]$: draw $N \sim \text{Pois}(\lambda t)$, then sort $N$ draws from $\text{Unif}(0, t)$.
+
+### Exercise 8
+
+Discover the *bus inspection paradox* when buses arrive as a Poisson process of rate $\lambda = 0.1$ per minute (`10` minutes between buses on average) and a passenger walks up at fixed clock time $t_0 = 100$ minutes. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` schedules (`35` `rexp(35, rate = 0.1)` gaps per day) and summarizes `mean_typical_gap` (the first bus gap), `mean_age` ($100 - T_{N(100)}$, time since the previous bus), `mean_wait` ($T_{N(100) + 1} - 100$, passenger's wait for the next bus), and `mean_inspected_gap` (`age + wait`, the total headway straddling $t_0 = 100$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-8
+#| echo: false
+learnr2::question(
+  "Discover the bus inspection paradox when buses arrive as a Poisson process of rate lambda = 0.1 per minute (10 minutes between buses on average) and a passenger walks up at fixed clock time t_0 = 100 minutes. Replace the code in that chunk so that with random seed 1, it simulates 20,000 schedules (35 rexp(35, rate = 0.1) gaps per day) and summarizes mean_typical_gap (the first bus gap), mean_age (100 - T_N(100)), mean_wait (T_N(100)+1 - 100), and mean_inspected_gap (age + wait, the total headway straddling t_0 = 100). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-8-answer
+#| echo: true
+set.seed(1)
+replicate(20000, {
+  gaps <- rexp(35, rate = 0.1)
+  arr <- cumsum(gaps)
+  k <- sum(arr <= 100)
+  prev_t <- if (k == 0L) 0 else arr[k]
+  next_t <- arr[k + 1L]
+  c(
+    typical_gap = gaps[1],
+    age = 100 - prev_t,
+    wait = next_t - 100,
+    inspected_gap = next_t - prev_t
+  )
+}) |>
+  t() |>
+  as_tibble() |>
+  summarize(
+    mean_typical_gap = mean(typical_gap),
+    mean_age = mean(age),
+    mean_wait = mean(wait),
+    mean_inspected_gap = mean(inspected_gap)
+  )
+```
+
+###
+
+Even though an ordinary gap between buses averages `9.90` minutes (`10` exact), the passenger does *not* wait `5` minutes: `mean_wait` is `10.1` minutes, `mean_age` since the last bus is `10.0` minutes, and the straddling `mean_inspected_gap` is `20.1` minutes—double the average headway! Looking forward from $t_0 = 100$, memorylessness gives a full $\text{Expo}(0.1)$ wait, and looking backward gives an almost independent $\text{Expo}(0.1)$ age because a fixed timestamp is proportionally more likely to fall inside longer gaps.
+
+### Exercise 9
+
+Isolate the role of headway variability in the inspection paradox by comparing three bus schedules that all average `10` minutes between buses: `"Fixed 10-min Headway"` ($\sigma = 0$), `"Moderate Gamma(4, 0.4)"` ($\sigma = 5$), and `"Poisson Expo(0.1)"` ($\sigma = 10$). Replace the code in that chunk so that with random seed `1`, it simulates `10,000` passenger arrivals (`t0` drawn uniformly on `[95, 105]`) under each schedule and compares `sim_sd`, `sim_wait`, the renewal-theory prediction `exact_wait` ($5(1 + \sigma^2 / 10^2)$), and `sim_inspected`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-9
+#| echo: false
+learnr2::question(
+  "Isolate the role of headway variability in the inspection paradox by comparing three bus schedules that all average 10 minutes between buses: \"Fixed 10-min Headway\" (sd = 0), \"Moderate Gamma(4, 0.4)\" (sd = 5), and \"Poisson Expo(0.1)\" (sd = 10). Replace the code in that chunk so that with random seed 1, it simulates 10,000 passenger arrivals (t0 drawn uniformly on [95, 105]) under each schedule and compares sim_sd, sim_wait, the renewal-theory prediction exact_wait (5 * (1 + sd^2 / 10^2)), and sim_inspected. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-9-answer
+#| echo: true
+set.seed(1)
+tibble(
+  schedule = c("Fixed 10-min Headway", "Moderate Gamma(4, 0.4)", "Poisson Expo(0.1)"),
+  exact_sd = c(0, 5, 10),
+  draw_fn = list(
+    \() rep(10, 35),
+    \() rgamma(35, shape = 4, rate = 0.4),
+    \() rexp(35, rate = 0.1)
+  )
+) |>
+  mutate(
+    stats = map(draw_fn, \(f) {
+      res <- replicate(10000, {
+        gaps <- f()
+        arr <- cumsum(gaps)
+        t0 <- runif(1, 95, 105)
+        k <- sum(arr <= t0)
+        c(gap = gaps[1], wait = arr[k + 1L] - t0, inspected = arr[k + 1L] - arr[k])
+      })
+      tibble(
+        sim_sd = sd(res["gap", ]),
+        sim_wait = mean(res["wait", ]),
+        sim_inspected = mean(res["inspected", ])
+      )
+    }),
+    exact_wait = 5 * (1 + exact_sd^2 / 10^2)
+  ) |>
+  unnest(stats) |>
+  select(schedule, sim_sd, sim_wait, exact_wait, sim_inspected)
+```
+
+###
+
+The naive `5`-minute wait holds *only* when bus headways have zero variance (`4.95` simulated vs `5` exact under `"Fixed 10-min Headway"`). Raising headway standard deviation to `5` minutes lifts mean passenger wait to `6.27` minutes (`6.25` exact, inside a `12.5`-minute inspected gap), and full Exponential randomness ($\sigma = \mu = 10$) doubles the wait to `10.00` minutes via $\frac{\mu}{2}(1 + \sigma^2 / \mu^2)$.
+
+### Exercise 10
+
+Check that the total bus headway covering $t_0 = 100$ in a rate-`0.1` Poisson process follows the size-biased $\text{Gamma}(2, 0.1)$ distribution across both medians and tail probabilities. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` days at $t_0 = 100$ and compares `median_typical` and `share_typical_gt_20` against $\text{Expo}(0.1)$, alongside `median_inspected` and `share_inspected_gt_20` against $\text{Gamma}(2, 0.1)$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-10
+#| echo: false
+learnr2::question(
+  "Check that the total bus headway covering t_0 = 100 in a rate-0.1 Poisson process follows the size-biased Gamma(2, 0.1) distribution across both medians and tail probabilities. Replace the code in that chunk so that with random seed 1, it simulates 20,000 days at t_0 = 100 and compares median_typical and share_typical_gt_20 against Expo(0.1), alongside median_inspected and share_inspected_gt_20 against Gamma(2, 0.1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-10-answer
+#| echo: true
+set.seed(1)
+replicate(20000, {
+  gaps <- rexp(35, rate = 0.1)
+  arr <- cumsum(gaps)
+  k <- sum(arr <= 100)
+  prev_t <- if (k == 0L) 0 else arr[k]
+  c(typical = gaps[1], inspected = arr[k + 1L] - prev_t)
+}) |>
+  t() |>
+  as_tibble() |>
+  summarize(
+    median_typical = median(typical),
+    exact_median_typical = qexp(0.5, rate = 0.1),
+    median_inspected = median(inspected),
+    exact_median_inspected = qgamma(0.5, shape = 2, rate = 0.1),
+    share_typical_gt_20 = mean(typical > 20),
+    exact_typical_gt_20 = 1 - pexp(20, rate = 0.1),
+    share_inspected_gt_20 = mean(inspected > 20),
+    exact_inspected_gt_20 = 1 - pgamma(20, shape = 2, rate = 0.1)
+  )
+```
+
+###
+
+Because multiplying the $\text{Expo}(0.1)$ density $0.1 e^{-0.1 x}$ by the size-bias factor $x / 10$ produces $0.01 x e^{-0.1 x}$ ($\text{Gamma}(2, 0.1)$), the median gap experienced by a passenger jumps from `6.98` minutes (`6.93` exact) to `16.8` minutes (`16.8` exact). Gaps exceeding `20` minutes make up just `13.2%` of bus dispatches (`13.5%` exact) yet account for `40.9%` of passenger arrivals (`40.6%` exact).
+
+### Exercise 11
+
+Make a rough density plot comparing those three bus-stop durations before polishing the section's finished figure. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` schedules at rate `0.1` per minute (`t_0 = 100`), pivots `"Ordinary Gap"`, `"Passenger Wait"`, and `"Inspected Gap"` into long format, and plots `geom_density()` across `0` to `60` minutes using `coord_cartesian(xlim = c(0, 60))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-11
+#| echo: false
+learnr2::question(
+  "Make a rough density plot comparing those three bus-stop durations before polishing the section's finished figure. Replace the code in that chunk so that with random seed 1, it simulates 20,000 schedules at rate 0.1 per minute (t_0 = 100), pivots \"Ordinary Gap\", \"Passenger Wait\", and \"Inspected Gap\" into long format, and plots geom_density() across 0 to 60 minutes using coord_cartesian(xlim = c(0, 60)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-11-answer
+#| echo: true
+#| fig-alt: "Density plot across 0 to 60 minutes comparing three curves from 20,000 simulated Poisson bus schedules: Ordinary Gap, Passenger Wait, and Inspected Gap. Ordinary Gap and Passenger Wait overlap tightly as steep decaying Exponential curves starting high near 0 minutes, while Inspected Gap rises from zero at 0 minutes to a hump near 10 minutes with a much heavier right tail past 20 minutes."
+set.seed(1)
+replicate(20000, {
+  gaps <- rexp(35, rate = 0.1)
+  arr <- cumsum(gaps)
+  k <- sum(arr <= 100)
+  prev_t <- if (k == 0L) 0 else arr[k]
+  c(
+    `Ordinary Gap` = gaps[1],
+    `Passenger Wait` = arr[k + 1L] - 100,
+    `Inspected Gap` = arr[k + 1L] - prev_t
+  )
+}) |>
+  t() |>
+  as_tibble() |>
+  pivot_longer(everything(), names_to = "Quantity", values_to = "Minutes") |>
+  ggplot(aes(x = Minutes, color = Quantity)) +
+  geom_density(linewidth = 0.9) +
+  coord_cartesian(xlim = c(0, 60))
+```
+
+###
+
+Two visual features jump out immediately: `"Passenger Wait"` lies right on top of `"Ordinary Gap"` ($\text{Expo}(0.1)$), while `"Inspected Gap"` starts at density `0` at `0` minutes (tiny gaps almost never cover $t_0 = 100$), peaks at the `10`-minute mode of $\text{Gamma}(2, 0.1)$, and stretches far to the right.
+
+### Exercise 12
+
+Polish that inspection-paradox comparison into a finished density plot. Keep random seed `1` with `20,000` schedules, label the three curves with their simulated means (`9.9 min`, `10.1 min`, and `20.1 min`), add dashed vertical reference lines at `5`, `10`, and `20` minutes with a `"Naive wait (5 min)"` annotation, format x-axis ticks with a `" min"` suffix, drop the y-axis completely (`y = NULL` with blank y-axis text, ticks, and gridlines), apply `theme_minimal()`, and add a title, takeaway subtitle, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-12
+#| echo: false
+learnr2::question(
+  "Polish that inspection-paradox comparison into a finished density plot. Keep random seed 1 with 20,000 schedules, label the three curves with their simulated means (9.9 min, 10.1 min, and 20.1 min), add dashed vertical reference lines at 5, 10, and 20 minutes with a \"Naive wait (5 min)\" annotation, format x-axis ticks with a \" min\" suffix, drop the y-axis completely (y = NULL with blank y-axis text, ticks, and gridlines), apply theme_minimal(), and add a title, takeaway subtitle, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-12-answer
+#| echo: true
+#| fig-alt: "Shaded density chart from 0 min to 60 min comparing Ordinary Gap (Mean 9.9 min), Passenger Wait (Mean 10.1 min), and Inspected Gap (Mean 20.1 min) across 20,000 simulated rate-0.1 Poisson bus schedules, with dashed vertical lines at 5 min, 10 min, and 20 min. Ordinary Gap and Passenger Wait follow matching Exponential curves averaging near 10 min rather than the annotated 5 min naive wait, while the size-biased Inspected Gap peaks near 10 min and averages 20.1 min."
+set.seed(1)
+replicate(20000, {
+  gaps <- rexp(35, rate = 0.1)
+  arr <- cumsum(gaps)
+  k <- sum(arr <= 100)
+  prev_t <- if (k == 0L) 0 else arr[k]
+  c(
+    `Ordinary Gap (Mean 9.9 min)` = gaps[1],
+    `Passenger Wait (Mean 10.1 min)` = arr[k + 1L] - 100,
+    `Inspected Gap (Mean 20.1 min)` = arr[k + 1L] - prev_t
+  )
+}) |>
+  t() |>
+  as_tibble() |>
+  pivot_longer(everything(), names_to = "Distribution", values_to = "Minutes") |>
+  ggplot(aes(x = Minutes, color = Distribution, fill = Distribution)) +
+  geom_density(alpha = 0.18, linewidth = 0.95) +
+  geom_vline(
+    xintercept = c(5, 10, 20),
+    linetype = "dashed",
+    color = c("gray50", "#2b6cb0", "#c53030")
+  ) +
+  annotate(
+    "text",
+    x = 5.6,
+    y = 0.088,
+    label = "Naive wait\n(5 min)",
+    hjust = 0,
+    size = 3.1,
+    color = "gray35"
+  ) +
+  coord_cartesian(xlim = c(0, 60)) +
+  scale_x_continuous(labels = label_number(suffix = " min")) +
+  scale_color_manual(
+    values = c(
+      "Inspected Gap (Mean 20.1 min)" = "#c53030",
+      "Ordinary Gap (Mean 9.9 min)" = "#2b6cb0",
+      "Passenger Wait (Mean 10.1 min)" = "#2f855a"
+    )
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Inspected Gap (Mean 20.1 min)" = "#c53030",
+      "Ordinary Gap (Mean 9.9 min)" = "#2b6cb0",
+      "Passenger Wait (Mean 10.1 min)" = "#2f855a"
+    )
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "top",
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.y = element_blank()
+  ) +
+  labs(
+    title = "The Bus Inspection Paradox Under Rate 0.1 Arrivals per Minute",
+    subtitle = "Arriving at t = 100 catches a Gamma(2, 0.1) gap averaging 20.1 min, so average wait is 10.1 min rather than 5 min",
+    x = "Duration",
+    y = NULL,
+    color = NULL,
+    fill = NULL,
+    caption = "Source: 20,000 simulated Poisson bus schedules at rate 0.1/min (seed = 1)"
+  )
+```
+
+###
+
+A passenger who arrives uniformly across a `20.1`-minute inspected headway waits half of *that* size-biased interval on average (`10.1` minutes), reconciling the intuitive "half of the interval" rule with Exponential memorylessness. This same size-bias phenomenon arises whenever observers sample intervals via a random point—from class sizes experienced by students to hospital stays sampled on a single census day.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze Poisson interarrivals and the inspection paradox
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: arrivals-interarrivals-conditional-uniformity-and-the-inspection-paradox-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze Poisson interarrivals and the inspection paradox In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c41e12 (HEAD -> main, origin/main) Analyze Poisson interarrivals and the inspection paradox
+4f18a03 Initial commit
+```
+
+###
+
+Independent Poisson counts, Exponential interarrival gaps, Gamma arrival times, and Uniform conditional timestamps form a unified toolkit that generalizes cleanly when streams merge, split, vary in rate, or spread across two-dimensional space.
+
+## Superposition, thinning, nonhomogeneous rates, and 2D spatial Poisson processes
+
+Poisson processes stay closed under remarkably general operations: merging independent streams adds their rates, randomly classifying arrivals splits one stream into *independent* sub-streams, time-varying rates reduce to thinning a constant ceiling rate, and moving from a line to a plane replaces Exponential spacing with the two-dimensional Rayleigh nearest-neighbor law. Testing those spatial predictions on `quakes` from **datasets** exposes how strongly tectonic fault lines cluster real earthquakes.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` testing *superposition* when independent web orders ($\lambda_1 = 2.4$/hr) and mobile-app orders ($\lambda_2 = 1.6$/hr) merge over a `2`-hour window. Compute `convolved_prob` ($\sum_{j=0}^{k} P(N_1(2) = j) P(N_2(2) = k - j)$), `merged_pois_prob` (`dpois(k, lambda = (2.4 + 1.6) * 2)`), and `abs_diff` across total order counts `k = 0` through `8`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd testing superposition when independent web orders (lambda_1 = 2.4/hr) and mobile-app orders (lambda_2 = 1.6/hr) merge over a 2-hour window. Compute convolved_prob, merged_pois_prob (dpois(k, lambda = (2.4 + 1.6) * 2)), and abs_diff across total order counts k = 0 through 8. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-1-answer
+#| echo: true
+tibble(k = 0:8) |>
+  mutate(
+    convolved_prob = map_dbl(k, \(tot) sum(dpois(0:tot, 2.4 * 2) * dpois(tot:0, 1.6 * 2))),
+    merged_pois_prob = dpois(k, lambda = (2.4 + 1.6) * 2),
+    abs_diff = abs(convolved_prob - merged_pois_prob)
+  )
+```
+
+###
+
+Convolving independent $\text{Pois}(4.8)$ and $\text{Pois}(3.2)$ counts matches the merged $\text{Pois}(8)$ PMF to machine precision (`abs_diff <= 2.78e-17`), rising from `0.000335` at `k = 0` to tied modal probabilities of `0.140` at `k = 7` and `k = 8`. Merging independent Poisson streams simply adds their rates ($\lambda_1 + \lambda_2 = 4.0$/hr).
+
+### Exercise 2
+
+Check the two companion properties of superposition over a `1`-hour window ($\lambda_1 = 2.4$ web, $\lambda_2 = 1.6$ app): competing first arrivals $T_1^{(\text{web})} \sim \text{Expo}(2.4)$ vs $T_1^{(\text{app})} \sim \text{Expo}(1.6)$, and conditional Binomial splitting given $N(1) = 5$ combined orders. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` hours and summarizes `prob_web_first` (`mean(t1_web < t1_app)`), `mean_first_any` (`mean(pmin(t1_web, t1_app))`), `mean_web_given_5`, `var_web_given_5`, and `exact_bin_var` (`5 * 0.6 * 0.4`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-2
+#| echo: false
+learnr2::question(
+  "Check the two companion properties of superposition over a 1-hour window (lambda_1 = 2.4 web, lambda_2 = 1.6 app): competing first arrivals T_1^(web) ~ Expo(2.4) vs T_1^(app) ~ Expo(1.6), and conditional Binomial splitting given N(1) = 5 combined orders. Replace the code in that chunk so that with random seed 1, it simulates 20,000 hours and summarizes prob_web_first, mean_first_any, mean_web_given_5, var_web_given_5, and exact_bin_var (5 * 0.6 * 0.4). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-2-answer
+#| echo: true
+set.seed(1)
+tibble(
+  n_web = rpois(20000, lambda = 2.4),
+  n_app = rpois(20000, lambda = 1.6),
+  t1_web = rexp(20000, rate = 2.4),
+  t1_app = rexp(20000, rate = 1.6)
+) |>
+  mutate(n_total = n_web + n_app) |>
+  summarize(
+    prob_web_first = mean(t1_web < t1_app),
+    mean_first_any = mean(pmin(t1_web, t1_app)),
+    mean_web_given_5 = mean(n_web[n_total == 5]),
+    var_web_given_5 = var(n_web[n_total == 5]),
+    exact_bin_var = 5 * 0.6 * 0.4
+  )
+```
+
+###
+
+Web orders win the race for the first arrival with probability $\frac{2.4}{2.4 + 1.6} = 0.600$ (`0.601` simulated), while the combined wait $\min(T_1^{(\text{web})}, T_1^{(\text{app})}) \sim \text{Expo}(4.0)$ averages `0.250` hours (`15` minutes). Conditioning on `n_total == 5` turns `n_web` into $\text{Bin}(5, 0.60)$ with simulated mean `3.04` (exact `3.00`) and variance `1.20` (`exact_bin_var = 1.2`).
+
+### Exercise 3
+
+Now reverse superposition via *thinning*: customers arrive at rate $\lambda = 10$ per hour and each independently subscribes with probability $p = 0.30$ or only browses with probability `0.70`. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` hours under a `Pois(10)` stream versus a fixed `10`-visitor cap, comparing `cor_pois` and `cor_fixed` alongside `joint_pois_ge_5` (`mean(sub_pois >= 5 & browse_pois >= 5)`), `prod_pois_ge_5`, `joint_fixed_ge_5`, and `prod_fixed_ge_5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-3
+#| echo: false
+learnr2::question(
+  "Now reverse superposition via thinning: customers arrive at rate lambda = 10 per hour and each independently subscribes with probability p = 0.30 or only browses with probability 0.70. Replace the code in that chunk so that with random seed 1, it simulates 20,000 hours under a Pois(10) stream versus a fixed 10-visitor cap, comparing cor_pois and cor_fixed alongside joint_pois_ge_5, prod_pois_ge_5, joint_fixed_ge_5, and prod_fixed_ge_5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-3-answer
+#| echo: true
+set.seed(1)
+tibble(
+  pois_total = rpois(20000, lambda = 10),
+  sub_pois = rbinom(20000, size = pois_total, prob = 0.3),
+  browse_pois = pois_total - sub_pois,
+  sub_fixed = rbinom(20000, size = 10, prob = 0.3),
+  browse_fixed = 10 - sub_fixed
+) |>
+  summarize(
+    cor_pois = cor(sub_pois, browse_pois),
+    cor_fixed = cor(sub_fixed, browse_fixed),
+    joint_pois_ge_5 = mean(sub_pois >= 5 & browse_pois >= 5),
+    prod_pois_ge_5 = mean(sub_pois >= 5) * mean(browse_pois >= 5),
+    joint_fixed_ge_5 = mean(sub_fixed >= 5 & browse_fixed >= 5),
+    prod_fixed_ge_5 = mean(sub_fixed >= 5) * mean(browse_fixed >= 5)
+  )
+```
+
+###
+
+With a fixed `10`-visitor budget, every extra subscriber forces one fewer browser (`cor_fixed = -1`), pulling the joint event `{5+ subscribers and 5+ browsers}` down to `0.104` versus `0.144` if independent (in fact forcing an exact `5`–`5` tie). Under a $\text{Pois}(10)$ stream, high subscriber counts signal busy traffic rather than cannibalizing browsers, leaving $\text{Pois}(3)$ subscribers and $\text{Pois}(7)$ browsers completely independent (`cor_pois = -0.00428`, and `joint_pois_ge_5 = 0.157` vs `0.156` product of marginals).
+
+### Exercise 4
+
+Verify thinning on the continuous time scale: keeping each arrival of a rate-`10` Poisson process independently with probability $p = 0.25$ sums a Geometric number of $\text{Expo}(10)$ gaps, which should yield exact $\text{Expo}(2.5)$ interarrivals. Replace the code in that chunk so that with random seed `1`, it simulates `30,000` raw `Expo(10)` arrivals, filters to kept arrivals (`rbinom(30000, 1, 0.25) == 1`), computes `thinned_gap` between consecutive kept timestamps, and summarizes `kept_gaps`, `sim_mean`, `exact_mean` (`1 / 2.5`), `sim_sd`, `share_gt_0_5`, and `exact_gt_0_5` (`exp(-2.5 * 0.5)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-4
+#| echo: false
+learnr2::question(
+  "Verify thinning on the continuous time scale: keeping each arrival of a rate-10 Poisson process independently with probability p = 0.25 sums a Geometric number of Expo(10) gaps, which should yield exact Expo(2.5) interarrivals. Replace the code in that chunk so that with random seed 1, it simulates 30,000 raw Expo(10) arrivals, filters to kept arrivals (rbinom(30000, 1, 0.25) == 1), computes thinned_gap between consecutive kept timestamps, and summarizes kept_gaps, sim_mean, exact_mean (1 / 2.5), sim_sd, share_gt_0_5, and exact_gt_0_5 (exp(-2.5 * 0.5)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-4-answer
+#| echo: true
+set.seed(1)
+tibble(
+  raw_time = cumsum(rexp(30000, rate = 10)),
+  kept = rbinom(30000, size = 1, prob = 0.25) == 1
+) |>
+  filter(kept) |>
+  mutate(thinned_gap = raw_time - lag(raw_time)) |>
+  drop_na(thinned_gap) |>
+  summarize(
+    kept_gaps = n(),
+    sim_mean = mean(thinned_gap),
+    exact_mean = 1 / (10 * 0.25),
+    sim_sd = sd(thinned_gap),
+    share_gt_0_5 = mean(thinned_gap > 0.5),
+    exact_gt_0_5 = exp(-2.5 * 0.5)
+  )
+```
+
+###
+
+Across `7,531` thinned gaps, both `sim_mean` (`0.395`) and `sim_sd` (`0.392`) match `exact_mean = 0.4` hours, and the tail share past `0.5` hours (`0.285`) matches $e^{-1.25} = 0.287$. Unlike deterministic subsampling (taking every fourth arrival, which gives less variable $\text{Gamma}(4, 10)$ gaps of SD `0.200`), random `p`-thinning preserves full Exponential memorylessness at rate $\lambda p = 2.5$.
+
+### Exercise 5
+
+Move to a *nonhomogeneous* Poisson process whose hourly call rate follows a `24`-hour daily cycle $\lambda(t) = 4 + 3 \sin(\pi (t - 6) / 12)$ (from `1` call/hr at midnight `t = 0` up to `7` calls/hr at noon `t = 12`). Replace the code in that chunk to integrate $\int_a^b \lambda(t)\,dt$ (`integrate()`) across four `6`-hour shifts (`0–6`, `6–12`, `12–18`, `18–24`), reporting `shift`, `start_hr`, `end_hr`, `mean_calls`, and `prob_at_least_30` (`1 - ppois(29, lambda = mean_calls)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-5
+#| echo: false
+learnr2::question(
+  "Move to a nonhomogeneous Poisson process whose hourly call rate follows a 24-hour daily cycle lambda(t) = 4 + 3 * sin(pi * (t - 6) / 12) (from 1 call/hr at midnight t = 0 up to 7 calls/hr at noon t = 12). Replace the code in that chunk to integrate lambda(t) across four 6-hour shifts (0-6, 6-12, 12-18, 18-24), reporting shift, start_hr, end_hr, mean_calls, and prob_at_least_30 (1 - ppois(29, lambda = mean_calls)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-5-answer
+#| echo: true
+tibble(
+  shift = c(
+    "00:00-06:00 (Overnight)",
+    "06:00-12:00 (Morning)",
+    "12:00-18:00 (Afternoon)",
+    "18:00-24:00 (Evening)"
+  ),
+  start_hr = c(0, 6, 12, 18),
+  end_hr = c(6, 12, 18, 24)
+) |>
+  mutate(
+    mean_calls = map2_dbl(
+      start_hr, end_hr,
+      \(a, b) integrate(\(t) 4 + 3 * sin(pi * (t - 6) / 12), a, b)$value
+    ),
+    prob_at_least_30 = 1 - ppois(29, lambda = mean_calls)
+  )
+```
+
+###
+
+In a nonhomogeneous Poisson process, $N(b) - N(a)$ follows $\text{Pois}(\int_a^b \lambda(t)\,dt)$, yielding `12.5` expected calls ($24 - 36/\pi$) in the overnight and evening shifts versus `35.5` ($24 + 36/\pi$) in the morning and afternoon shifts (`96` total daily calls). Consequently, hitting `30` or more calls in a shift jumps from virtually impossible overnight (`0.0000199`) to `84.2%` (`0.842`) during daytime shifts.
+
+### Exercise 6
+
+Simulate `10,000` days of that nonhomogeneous daily call stream via *thinning*: generate candidate arrivals from a homogeneous ceiling process of rate $\lambda^* = 7$ calls/hr (`7 * 24 = 168` expected candidates/day) and accept each candidate at hour $t \sim \text{Unif}(0, 24)$ with probability $\lambda(t) / 7$. Replace the code in that chunk so that with random seed `1`, it runs this thinning algorithm across `10,000` days and compares `exact_mean`, `sim_mean`, and `sim_var` for each `6`-hour `shift`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-6
+#| echo: false
+learnr2::question(
+  "Simulate 10,000 days of that nonhomogeneous daily call stream via thinning: generate candidate arrivals from a homogeneous ceiling process of rate lambda* = 7 calls/hr (7 * 24 = 168 expected candidates/day) and accept each candidate at hour t ~ Unif(0, 24) with probability lambda(t) / 7. Replace the code in that chunk so that with random seed 1, it runs this thinning algorithm across 10,000 days and compares exact_mean, sim_mean, and sim_var for each 6-hour shift. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-6-answer
+#| echo: true
+set.seed(1)
+n_cand <- rpois(10000, lambda = 7 * 24)
+tibble(
+  day = rep.int(1:10000, n_cand),
+  hour = runif(sum(n_cand), min = 0, max = 24)
+) |>
+  filter(runif(n()) < (4 + 3 * sin(pi * (hour - 6) / 12)) / 7) |>
+  mutate(
+    shift = cut(
+      hour,
+      breaks = c(0, 6, 12, 18, 24),
+      labels = c("00:00-06:00", "06:00-12:00", "12:00-18:00", "18:00-24:00"),
+      include.lowest = TRUE
+    )
+  ) |>
+  count(day, shift, name = "calls") |>
+  complete(day = 1:10000, shift, fill = list(calls = 0)) |>
+  summarize(
+    sim_mean = mean(calls),
+    sim_var = var(calls),
+    .by = shift
+  ) |>
+  mutate(
+    exact_mean = c(24 - 36 / pi, 24 + 36 / pi, 24 + 36 / pi, 24 - 36 / pi)
+  ) |>
+  select(shift, exact_mean, sim_mean, sim_var)
+```
+
+###
+
+Time-dependent thinning hits both the integrated means (`12.6`, `35.4`, `35.5`, `12.6` vs `12.5` and `35.5` exact) and the equal-mean-and-variance Poisson signature (`sim_var` of `12.6`, `35.4`, `35.6`, `12.5`) without ever inverting the nonhomogeneous cumulative rate function $m(t)$. Because `4 / 7 = 57.1%` of ceiling candidates are kept on average, thinning generates exact nonhomogeneous timestamps in vectorized pure R.
+
+### Exercise 7
+
+Extend Poisson processes to *two-dimensional space* on $[0, 10] \times [0, 10]$ with intensity $\lambda = 0.5$ points per unit area ($N \sim \text{Pois}(50)$ points placed uniformly across the `100`-unit square). Replace the code in that chunk so that with random seed `1`, it simulates `10,000` squares and checks point counts inside two disjoint regions—a central disk of radius $2$ at $(5, 5)$ (area $4\pi \approx 12.57$) and a corner rectangle $[0, 2.5] \times [0, 4]$ (area `10`)—summarizing `mean_disk`, `exact_disk`, `var_disk`, `mean_corner`, `exact_corner`, `var_corner`, and `cor_disjoint`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-7
+#| echo: false
+learnr2::question(
+  "Extend Poisson processes to two-dimensional space on [0, 10] x [0, 10] with intensity lambda = 0.5 points per unit area (N ~ Pois(50) points placed uniformly across the 100-unit square). Replace the code in that chunk so that with random seed 1, it simulates 10,000 squares and checks point counts inside two disjoint regions---a central disk of radius 2 at (5, 5) (area 4*pi) and a corner rectangle [0, 2.5] x [0, 4] (area 10)---summarizing mean_disk, exact_disk, var_disk, mean_corner, exact_corner, var_corner, and cor_disjoint. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-7-answer
+#| echo: true
+set.seed(1)
+n_pts <- rpois(10000, lambda = 0.5 * 100)
+tibble(
+  sim = rep.int(1:10000, n_pts),
+  x = runif(sum(n_pts), 0, 10),
+  y = runif(sum(n_pts), 0, 10)
+) |>
+  summarize(
+    disk = sum((x - 5)^2 + (y - 5)^2 <= 2^2),
+    corner = sum(x <= 2.5 & y <= 4),
+    .by = sim
+  ) |>
+  complete(sim = 1:10000, fill = list(disk = 0, corner = 0)) |>
+  summarize(
+    mean_disk = mean(disk),
+    exact_disk = 0.5 * pi * 2^2,
+    var_disk = var(disk),
+    mean_corner = mean(corner),
+    exact_corner = 0.5 * 2.5 * 4,
+    var_corner = var(corner),
+    cor_disjoint = cor(disk, corner)
+  )
+```
+
+###
+
+In 2D, area replaces length: the central disk (`x` in `[3, 7]`) has count $\text{Pois}(2\pi)$ (`mean_disk = 6.32` and `var_disk = 6.26` vs `6.28` exact), while the non-overlapping corner box (`x <= 2.5`) has count $\text{Pois}(5)$ (`mean_corner = 5.01`, `var_corner = 5.02`) with near-zero correlation (`-0.00874`). Shape does not matter—only area $|A|$ enters $\text{Pois}(\lambda |A|)$.
+
+### Exercise 8
+
+In 2D, the Euclidean distance $R$ from the origin $(0, 0)$ to its nearest point is *Rayleigh* rather than Exponential because $\{R > r\}$ means zero points fall inside a disk of area $\pi r^2$, so $P(R > r) = e^{-\lambda \pi r^2}$ and $f_R(r) = 2\lambda \pi r e^{-\lambda \pi r^2}$. Replace the code in that chunk so that with random seed `1`, it simulates `20,000` squares on $[-4, 4]^2$ at intensity $\lambda = 2$ (`Pois(128)` points per square), finds the minimum distance `nn_dist` to $(0, 0)$, and compares `sim_mean`, `exact_mean` ($1 / (2\sqrt{2})$), `sim_sd`, `exact_sd` ($\sqrt{(4 - \pi) / (4\pi \cdot 2)}$), `sim_gt_0_4`, and `exact_gt_0_4` ($e^{-2\pi \cdot 0.4^2}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-8
+#| echo: false
+learnr2::question(
+  "In 2D, the Euclidean distance R from the origin (0, 0) to its nearest point is Rayleigh rather than Exponential because {R > r} means zero points fall inside a disk of area pi * r^2, so P(R > r) = exp(-lambda * pi * r^2). Replace the code in that chunk so that with random seed 1, it simulates 20,000 squares on [-4, 4]^2 at intensity lambda = 2 (Pois(128) points per square), finds the minimum distance nn_dist to (0, 0), and compares sim_mean, exact_mean (1 / (2 * sqrt(2))), sim_sd, exact_sd (sqrt((4 - pi) / (4 * pi * 2))), sim_gt_0_4, and exact_gt_0_4 (exp(-2 * pi * 0.4^2)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-8-answer
+#| echo: true
+set.seed(1)
+n_2d <- rpois(20000, lambda = 2 * 64)
+tibble(
+  sim = rep.int(1:20000, n_2d),
+  r = sqrt(runif(sum(n_2d), -4, 4)^2 + runif(sum(n_2d), -4, 4)^2)
+) |>
+  summarize(nn_dist = min(r), .by = sim) |>
+  summarize(
+    sim_mean = mean(nn_dist),
+    exact_mean = 1 / (2 * sqrt(2)),
+    sim_sd = sd(nn_dist),
+    exact_sd = sqrt((4 - pi) / (4 * pi * 2)),
+    sim_gt_0_4 = mean(nn_dist > 0.4),
+    exact_gt_0_4 = exp(-2 * pi * 0.4^2)
+  )
+```
+
+###
+
+All three simulated summaries match the Rayleigh formulas (`sim_mean = 0.353` vs `0.354`, `sim_sd = 0.184` vs `0.185`, and `sim_gt_0_4 = 0.362` vs `0.366`). Unlike 1D Exponential gaps whose density peaks at `0`, the circumference factor $2\pi r$ makes $f_R(0) = 0$ because tiny disks around $(0, 0)$ have vanishingly small area $\pi r^2$.
+
+### Exercise 9
+
+Test whether real earthquake locations follow a homogeneous 2D spatial Poisson process using `datasets::quakes`, which records `1,000` subsampled $m_b > 4.0$ seismic events near Fiji since 1964 (spatial coordinates, depth, magnitude, and station counts, with no arrival timestamps). Replace the code in that chunk to partition `long` in `[165, 189]` and `lat` in `[-39, -10]` into a `10 x 10` grid of `100` equal rectangular cells (`mean_events = 10` per cell) and summarize `cells`, `empty_cells`, `pois_expected_empty` (`100 * dpois(0, 10)`), `max_cell_events`, `mean_events`, `var_events`, and `dispersion_ratio` (`var_events / mean_events`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-9
+#| echo: false
+learnr2::question(
+  "Test whether real earthquake locations follow a homogeneous 2D spatial Poisson process using datasets::quakes, which records 1,000 subsampled mb > 4.0 seismic events near Fiji since 1964 (spatial coordinates, depth, magnitude, and station counts, with no arrival timestamps). Replace the code in that chunk to partition long in [165, 189] and lat in [-39, -10] into a 10 x 10 grid of 100 equal rectangular cells and summarize cells, empty_cells, pois_expected_empty (100 * dpois(0, 10)), max_cell_events, mean_events, var_events, and dispersion_ratio (var_events / mean_events). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-9-answer
+#| echo: true
+as_tibble(datasets::quakes) |>
+  mutate(
+    lon_bin = cut(long, breaks = seq(165, 189, length.out = 11), include.lowest = TRUE),
+    lat_bin = cut(lat, breaks = seq(-39, -10, length.out = 11), include.lowest = TRUE)
+  ) |>
+  count(lon_bin, lat_bin, name = "events", .drop = FALSE) |>
+  summarize(
+    cells = n(),
+    empty_cells = sum(events == 0),
+    pois_expected_empty = 100 * dpois(0, lambda = 10),
+    max_cell_events = max(events),
+    mean_events = mean(events),
+    var_events = var(events),
+    dispersion_ratio = var(events) / mean(events)
+  )
+```
+
+###
+
+A homogeneous 2D Poisson process averaging `10` quakes per cell would have `dispersion_ratio = 1.0` and virtually zero empty cells (`0.00454` expected out of `100`), whereas Fiji's `100` cells leave `58` cells completely empty while packing up to `94` events into active cells (`var_events = 418.`, `dispersion_ratio = 41.8`). Seismic activity concentrates sharply along two narrow subduction zones—the Tonga trench and an adjacent plate junction—violating constant spatial intensity $\lambda$.
+
+### Exercise 10
+
+Compare observed nearest-neighbor spatial intervals across all `1,000` events in `datasets::quakes` against the homogeneous 2D Poisson Rayleigh benchmark at matching average intensity $\hat{\lambda} = 1000 / ((189 - 165) \times 29) = 1.44$ events per square degree. Replace the code in that chunk to compute pairwise Euclidean `(long, lat)` distances via `dist()`, extract each event's closest neighbor `nn_deg`, and summarize `intensity`, `obs_mean`, `rayleigh_mean` ($1 / (2\sqrt{\hat{\lambda}})$), `obs_median`, `rayleigh_median` ($\sqrt{\ln 2 / (\pi \hat{\lambda})}$), `obs_within_0_25`, and `rayleigh_within_0_25` ($1 - e^{-\hat{\lambda}\pi \cdot 0.25^2}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-10
+#| echo: false
+learnr2::question(
+  "Compare observed nearest-neighbor spatial intervals across all 1,000 events in datasets::quakes against the homogeneous 2D Poisson Rayleigh benchmark at matching average intensity lambda_hat = 1000 / ((189 - 165) * 29) = 1.44 events per square degree. Replace the code in that chunk to compute pairwise Euclidean (long, lat) distances via dist(), extract each event's closest neighbor nn_deg, and summarize intensity, obs_mean, rayleigh_mean, obs_median, rayleigh_median, obs_within_0_25, and rayleigh_within_0_25. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-10-answer
+#| echo: true
+d_mat <- as.matrix(dist(datasets::quakes[, c("long", "lat")]))
+diag(d_mat) <- Inf
+lam_hat <- nrow(datasets::quakes) / ((189 - 165) * (-10 - (-39)))
+
+tibble(nn_deg = apply(d_mat, 1, min)) |>
+  summarize(
+    intensity = lam_hat,
+    obs_mean = mean(nn_deg),
+    rayleigh_mean = 1 / (2 * sqrt(lam_hat)),
+    obs_median = median(nn_deg),
+    rayleigh_median = sqrt(log(2) / (pi * lam_hat)),
+    obs_within_0_25 = mean(nn_deg <= 0.25),
+    rayleigh_within_0_25 = 1 - exp(-lam_hat * pi * 0.25^2)
+  )
+```
+
+###
+
+Fault-zone clustering pulls the average nearest-neighbor distance down more than two-and-a-half-fold from the uniform Rayleigh benchmark of `0.417` degrees to `0.164` degrees (and the median from `0.392` down to `0.114` degrees). Over four-fifths of Fiji earthquakes (`80.6%`) have another catalog event within `0.25` degrees, compared with just `24.6%` under a homogeneous 2D Poisson process of intensity `1.44` per square degree.
+
+### Exercise 11
+
+Make a rough density plot comparing those `1,000` observed Fiji nearest-neighbor distances against the theoretical Rayleigh density curve $f(r) = 2\hat{\lambda}\pi r e^{-\hat{\lambda}\pi r^2}$ before polishing your final graphic. Replace the code in that chunk to plot a shaded `geom_density()` of `nn_deg` overlaid with `stat_function()` for the Rayleigh curve across `0` to `1.3` degrees via `coord_cartesian(xlim = c(0, 1.3))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-11
+#| echo: false
+learnr2::question(
+  "Make a rough density plot comparing those 1,000 observed Fiji nearest-neighbor distances against the theoretical Rayleigh density curve f(r) = 2 * lambda_hat * pi * r * exp(-lambda_hat * pi * r^2) before polishing your final graphic. Replace the code in that chunk to plot a shaded geom_density() of nn_deg overlaid with stat_function() for the Rayleigh curve across 0 to 1.3 degrees via coord_cartesian(xlim = c(0, 1.3)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-11-answer
+#| echo: true
+#| fig-alt: "Density plot of nearest-neighbor angular distances nn_deg from 0 to 1.3 degrees for 1,000 Fiji earthquakes in shaded blue, overlaid with a red Rayleigh theoretical density curve for a homogeneous 2D Poisson process. The empirical earthquake density spikes sharply near 0.08 degrees and falls rapidly past 0.3 degrees, whereas the red Rayleigh curve peaks much farther right near 0.33 degrees and extends broadly past 0.8 degrees."
+d_mat <- as.matrix(dist(datasets::quakes[, c("long", "lat")]))
+diag(d_mat) <- Inf
+lam_hat <- nrow(datasets::quakes) / ((189 - 165) * (-10 - (-39)))
+
+tibble(nn_deg = apply(d_mat, 1, min)) |>
+  ggplot(aes(x = nn_deg)) +
+  geom_density(fill = "steelblue", alpha = 0.4) +
+  stat_function(
+    fun = \(r) 2 * lam_hat * pi * r * exp(-lam_hat * pi * r^2),
+    color = "firebrick",
+    linewidth = 1
+  ) +
+  coord_cartesian(xlim = c(0, 1.3))
+```
+
+###
+
+The blue empirical density piles up tightly below `0.25` degrees along the active fault planes, while the red homogeneous Rayleigh benchmark peaks near $1 / \sqrt{2\pi \hat{\lambda}} \approx 0.333$ degrees because uniform random points rarely land right next to one another across a `696`-square-degree ocean box.
+
+### Exercise 12
+
+Polish that spatial nearest-neighbor comparison into a finished density chart. Include legend labels citing both means (`0.164°` observed vs `0.417°` Rayleigh), add dashed vertical mean lines, format x-axis ticks with a `"°"` degree suffix, drop the y-axis completely (`y = NULL` with blank y-axis text, ticks, and gridlines), apply `theme_minimal()` with a top legend, and add a title, a takeaway subtitle noting `n = 1,000`, and a source caption crediting `datasets::quakes`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-12
+#| echo: false
+learnr2::question(
+  "Polish that spatial nearest-neighbor comparison into a finished density chart. Include legend labels citing both means (0.164 degrees observed vs 0.417 degrees Rayleigh), add dashed vertical mean lines, format x-axis ticks with a degree suffix, drop the y-axis completely (y = NULL with blank y-axis text, ticks, and gridlines), apply theme_minimal() with a top legend, and add a title, a takeaway subtitle noting n = 1,000, and a source caption crediting datasets::quakes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: superposition-thinning-nonhomogeneous-rates-and-2d-spatial-poisson-processes-12-answer
+#| echo: true
+#| fig-alt: "Polished density chart comparing nearest-neighbor angular distances from 0° to 1.3° for 1,000 Fiji earthquakes (blue shaded curve, mean 0.164°) against a homogeneous 2D Poisson Rayleigh curve of matching intensity (red curve, mean 0.417°), with dashed vertical mean lines. Observed earthquake spacings peak sharply near 0.08° with 80.6% within 0.25°, whereas uniform Rayleigh spacings peak near 0.33° and average 0.417°."
+d_mat <- as.matrix(dist(datasets::quakes[, c("long", "lat")]))
+diag(d_mat) <- Inf
+nn_vec <- apply(d_mat, 1, min)
+lam_hat <- nrow(datasets::quakes) / ((189 - 165) * (-10 - (-39)))
+
+tibble(nn_deg = nn_vec) |>
+  ggplot(aes(x = nn_deg)) +
+  geom_density(
+    aes(fill = "Observed Fiji Quakes (Mean 0.164°)"),
+    alpha = 0.45,
+    color = "#2b6cb0",
+    linewidth = 0.9
+  ) +
+  stat_function(
+    fun = \(r) 2 * lam_hat * pi * r * exp(-lam_hat * pi * r^2),
+    aes(color = "Homogeneous 2D Poisson Rayleigh (Mean 0.417°)"),
+    linewidth = 1.05
+  ) +
+  geom_vline(
+    xintercept = c(mean(nn_vec), 1 / (2 * sqrt(lam_hat))),
+    linetype = "dashed",
+    color = c("#2b6cb0", "#c53030")
+  ) +
+  coord_cartesian(xlim = c(0, 1.3)) +
+  scale_x_continuous(labels = label_number(suffix = "°")) +
+  scale_fill_manual(
+    name = NULL,
+    values = c("Observed Fiji Quakes (Mean 0.164°)" = "#2b6cb0")
+  ) +
+  scale_color_manual(
+    name = NULL,
+    values = c("Homogeneous 2D Poisson Rayleigh (Mean 0.417°)" = "#c53030")
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "top",
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.y = element_blank()
+  ) +
+  labs(
+    title = "Nearest-Neighbor Distances for 1,000 Fiji Earthquakes vs 2D Poisson",
+    subtitle = "Fault-line clustering pulls mean nearest-neighbor spacing to 0.164° vs 0.417° under uniform Rayleigh spacing (n = 1,000)",
+    x = "Nearest-Neighbor Angular Distance",
+    y = NULL,
+    caption = "Source: datasets::quakes (1,000 subsampled mb > 4.0 events since 1964, Harvard PRIM-H)"
+  )
+```
+
+###
+
+Comparing data against a homogeneous Poisson baseline gives a sharp diagnostic for spatial structure: a `41.8` variance-to-mean cell dispersion ratio and a `0.164°` vs `0.417°` nearest-neighbor gap immediately motivate nonhomogeneous spatial intensity $\lambda(x, y)$ concentrated along tectonic plate boundaries (plus self-exciting aftershock clustering in time).
+
+## Summary
+
+This tutorial covered Chapter 13: Poisson Processes from [*Introduction to Probability*](https://probabilitybook.net) (2nd edition) by Joseph K. Blitzstein and Jessica Hwang. You have learned how Poisson counts connect to Exponential interarrival gaps, Gamma arrival times, conditional Uniform order statistics, and the bus inspection paradox, and how superposition, thinning, nonhomogeneous rates, and two-dimensional spatial point processes compare against real earthquake locations.
+
+For deeper foundations on simulating time-varying and spatial Poisson point processes, read P. A. W. Lewis and G. S. Shedler's classic 1979 paper [*Simulation of Nonhomogeneous Poisson Processes by Thinning*](https://doi.org/10.1002/nav.3800260304) in *Naval Research Logistics Quarterly*, along with the [**stats** Poisson distribution documentation](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Poisson.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/poisson-processes/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs `20,000` simulated bus schedules illustrating the size-biased `20.1`-minute $\text{Gamma}(2, 0.1)$ inspection gap with `1,000` Fiji earthquakes benchmarked against the two-dimensional Rayleigh nearest-neighbor distribution.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/poisson-processes/`.
+
+###
+
+Across all thirteen chapters, simple story proofs, conditioning, indicators, symmetry, memorylessness, and Monte Carlo verification work together to turn subtle probability paradoxes into transparent calculations in R.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "poisson-processes")
+```
