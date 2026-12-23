@@ -19,6 +19,7 @@ URL: https://learnr2-tutorials.github.io/blitzstein.probability/, https://github
 Imports:
     learnr2
 Suggests:
+    MASS,
     broom,
     knitr,
     patchwork,
